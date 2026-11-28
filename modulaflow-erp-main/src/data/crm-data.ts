@@ -12,7 +12,9 @@ export interface CRMLead {
   mapsUrl: string;
   sourceNote: string;
   sourceUrl: string;
-  status?: "New" | "Contacted" | "In Discussion" | "Quotation Sent" | "Closed" | "Cold";
+  status?: "New" | "Contacted" | "In Discussion" | "Quotation Sent" | "Closed" | "Cold" | string;
+  leadStatus?: string;
+  requirements?: string;
   notes?: string;
   createdAt?: string;
 }
