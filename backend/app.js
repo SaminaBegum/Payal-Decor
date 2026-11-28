@@ -1,4 +1,4 @@
-﻿const express = require("express");
+const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
@@ -22,7 +22,8 @@ const installationRoutes = require("./routes/installationRoutes");
 const projectRoutes = require("./routes/projectRoutes");
 const dispatchRoutes = require("./routes/dispatchRoutes");
 const productRoutes = require("./routes/productRoutes");
-const accountRoutes = require("./routes/accountRoutes");
+const inventoryProductRoutes = require("./routes/inventoryProductRoutes"); // NEW
+
 
 const app = express();
 
@@ -31,9 +32,9 @@ app.use(helmet());
 
 // CORS configuration
 app.use(cors(corsOptions));
-
-app.use(express.json({ limit: "10mb" }));
-app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+//raising the limit for images .
+app.use(express.json({ limit: "50mb" }));
+app.use(express.urlencoded({ extended: true, limit: "50mb" }));
 
 // Rate limiting for authentication routes (prevent brute force)
 const authLimiter = rateLimit({
@@ -51,12 +52,16 @@ const authLimiter = rateLimit({
 const operationsRoutes = require("./routes/operationsRoutes");
 const employeeRoutes = require("./routes/employeeRoutes");
 const attendanceRoutes = require("./routes/attendanceRoutes");
+const adminAttendanceRoutes = require("./routes/adminAttendanceRoutes");
+const leaveRoutes = require("./routes/leaveRoutes");
+const adminLeaveRoutes = require("./routes/adminLeaveRoutes");
 // General rate limiter for all API endpoints
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 300,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => /^\/inventory-products\/[^/]+\/image$/.test(req.path),   // NEW
   message: {
     success: false,
     message: "Too many requests from this IP, please try again after 15 minutes.",
@@ -91,6 +96,9 @@ app.use(
 app.use("/api/operations", operationsRoutes);
 app.use("/api/employees", employeeRoutes);
 app.use("/api/attendance", attendanceRoutes);
+app.use("/api/admin/attendance", adminAttendanceRoutes);
+app.use("/api/leaves", leaveRoutes);
+app.use("/api/admin/leaves", adminLeaveRoutes);
 
 // CRM routes
 app.use("/api/crm", crmRoutes);
@@ -147,7 +155,6 @@ app.use("/reports", reportsRoutes);
 app.use("/api/products", productRoutes);
 app.use("/products", productRoutes);
 
-// Account routes
-app.use("/api/accounts", accountRoutes);
-
+// Inventory Products routes
+app.use("/api/inventory-products", inventoryProductRoutes);
 module.exports = app;
