@@ -162,3 +162,6 @@ app.use("/api/dashboard", ...staff, dashboardRoutes);
 // Inventory Products routes
 app.use("/api/inventory-products", inventoryProductRoutes);
 module.exports = app;
+
+
+
