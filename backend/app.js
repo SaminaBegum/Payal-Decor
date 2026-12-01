@@ -27,7 +27,7 @@ const roleMiddleware = require("./middleware/roleMiddleware");
 const staff = [authMiddleware, roleMiddleware("Admin", "Manager")];
 const inventoryProductRoutes = require("./routes/inventoryProductRoutes"); // NEW
 
-
+const headerRoutes = require("./routes/headerRoutes");
 const app = express();
 
 // Security HTTP headers
@@ -158,7 +158,7 @@ app.use("/reports", reportsRoutes);
 app.use("/api/products", productRoutes);
 app.use("/products", productRoutes);
 app.use("/api/dashboard", ...staff, dashboardRoutes);
-
+app.use("/api/header", ...staff, headerRoutes);
 // Inventory Products routes
 app.use("/api/inventory-products", inventoryProductRoutes);
 module.exports = app;
