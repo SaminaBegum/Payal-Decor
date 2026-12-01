@@ -16,6 +16,10 @@ const updateLead = async (id, leadData) => {
   return await crmModel.updateLead(id, leadData);
 };
 
+const updateLeadStatus = async (id, statusValue) => {
+  return await crmModel.updateLeadStatus(id, statusValue);
+};
+
 const deleteLead = async (id) => {
   return await crmModel.deleteLead(id);
 };
@@ -29,6 +33,7 @@ module.exports = {
   getLeadById,
   createLead,
   updateLead,
+  updateLeadStatus,
   deleteLead,
   syncLeads,
 };
