@@ -2233,133 +2233,108 @@ return (
           ) : (
            
 
+
 <div className="overflow-x-auto">
-  <table className="w-full min-w-[1050px] text-left">
+  <table className="w-full min-w-[1200px] text-left">
     <thead className="bg-gray-50">
       <tr className="border-b border-gray-200">
-        <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-          Employee
-        </th>
-        <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-          Designation
-        </th>
-        <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-          Department
-        </th>
-        <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-          Assigned Tasks
-        </th>
-        <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-          Status
-        </th>
-        <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">
-          Actions
-        </th>
+        {[
+          "Task ID",
+          "Task / Activity",
+          "Workstream",
+          "Employee",
+          "Priority",
+          "Target Date",
+          "Status",
+          "Actions",
+        ].map((heading) => (
+          <th
+            key={heading}
+            className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500"
+          >
+            {heading}
+          </th>
+        ))}
       </tr>
     </thead>
 
     <tbody className="divide-y divide-gray-100">
-      {filteredEmployees.map((emp) => {
-        const assignedCount = tasks.filter(
-          (t) =>
-            (t.employee || "").toLowerCase() === emp.name.toLowerCase()
-        ).length;
+      {filteredTasks.map((task) => (
+        <tr key={task.id} className="transition hover:bg-purple-50/40">
+          <td className="px-4 py-3">
+            <span className="font-mono text-xs font-bold text-purple-700">
+              {task.taskId}
+            </span>
+          </td>
 
-        return (
-          <tr key={emp.id} className="transition hover:bg-purple-50/40">
-            <td className="px-4 py-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-purple-200 bg-purple-100 text-sm font-bold text-purple-800">
-                  {emp.name.charAt(0).toUpperCase()}
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-gray-900">
-                    {emp.name}
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    {emp.email || "No work email"}
-                  </p>
-                </div>
-              </div>
-            </td>
-
-            <td className="px-4 py-3 text-sm text-gray-700">
-              {emp.role || "â€”"}
-            </td>
-
-            <td className="px-4 py-3">
-              <span className="inline-flex rounded-full border border-purple-100 bg-purple-50 px-2.5 py-1 text-xs font-medium text-purple-700">
-                {emp.department || "â€”"}
-              </span>
-            </td>
-
-            <td className="px-4 py-3">
-              <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700">
-                {assignedCount} tasks
-              </span>
-            </td>
-
-            <td className="px-4 py-3">
-              <span
-                className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${
-                  emp.status === "Inactive"
-                    ? "border-red-200 bg-red-50 text-red-700"
-                    : "border-green-200 bg-green-50 text-green-700"
-                }`}
-              >
-                {emp.status || "Active"}
-              </span>
-            </td>
-
-            <td className="px-4 py-3">
-              <div className="flex flex-wrap justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleOpenEditEmployee(emp)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                  Edit
-                </button>
-
-                {emp.status === "Inactive" ? (
-                  <button
-                    type="button"
-                    onClick={() => handleReactivateEmployee(emp)}
-                    className="inline-flex items-center rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs font-semibold text-green-700 transition hover:bg-green-100"
-                  >
-                    Reactivate
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => handleDeactivateEmployee(emp)}
-                    className="inline-flex items-center rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100"
-                  >
-                    Deactivate
-                  </button>
-                )}
-              </div>
-            </td>
-          </tr>
-        );
-      })}
-
-      {filteredEmployees.length === 0 && (
-        <tr>
-          <td colSpan={6} className="px-4 py-10 text-center">
-            <p className="text-sm font-semibold text-gray-700">
-              No employees found
+          <td className="px-4 py-3">
+            <p className="max-w-xs text-sm font-semibold text-gray-900">
+              {task.taskActivity}
             </p>
-            <p className="mt-1 text-xs text-gray-500">
-              Try another search term or department.
+            <p className="mt-1 max-w-xs truncate text-xs text-gray-500">
+              {task.expectedDeliverable || "No deliverable specified"}
             </p>
           </td>
+
+          <td className="px-4 py-3 text-sm text-gray-700">
+            {task.workstream}
+          </td>
+
+          <td className="px-4 py-3 text-sm font-medium text-gray-800">
+            {task.employee}
+          </td>
+
+          <td className="px-4 py-3 text-sm text-gray-700">
+            {task.priority}
+          </td>
+
+          <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">
+            {task.targetDate || "—"}
+          </td>
+
+          <td className="px-4 py-3">
+            <span className="inline-flex rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-semibold text-gray-700">
+              {task.status}
+            </span>
+          </td>
+
+          <td className="px-4 py-3">
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setViewingTask(task)}
+                className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+              >
+                View
+              </button>
+
+              {currentSession.isAdmin && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEdit(task)}
+                    className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                  >
+                    Edit
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteTask(task)}
+                    className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
+                  >
+                    Delete
+                  </button>
+                </>
+              )}
+            </div>
+          </td>
         </tr>
-      )}
+      ))}
     </tbody>
   </table>
 </div>
+
 
           )}
         </section>
