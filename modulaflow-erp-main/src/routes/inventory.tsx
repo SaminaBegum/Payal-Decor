@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Search, Package, Image as ImageIcon, Upload, X, Save, Pencil, Trash2,
   FileSpreadsheet, Plus, RefreshCw,
@@ -41,6 +42,9 @@ const labelCls = "mb-1.5 block text-sm font-semibold";
 
 const bySrNo = (a: Product, b: Product) =>
   a.srNo.localeCompare(b.srNo, undefined, { numeric: true });
+
+// Blank categories are shown as "Uncategorised", same as the dashboard
+const catOf = (p: Product) => p.category || "Uncategorised";
 
 const imageUrl = (p: Product) =>
   p.image ||
@@ -330,7 +334,21 @@ function Inventory() {
 
   const [search, setSearch] = useState("");
   const [seriesFilter, setSeriesFilter] = useState("All");
-  const [category, setCategory] = useState("All");
+
+  // Category lives in the URL (?category=Accessories) so dashboard links and bookmarks work
+  const [searchParams, setSearchParams] = useSearchParams();
+  const category = searchParams.get("category") ?? "All";
+  const setCategory = (value: string) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value === "All") next.delete("category");
+        else next.set("category", value);
+        return next;
+      },
+      { replace: true },
+    );
+
   const [visible, setVisible] = useState(PAGE_SIZE);
 
   const [form, setForm] = useState(EMPTY_FORM);
@@ -395,24 +413,23 @@ function Inventory() {
     [products],
   );
 
-  const categories = useMemo(
-    () =>
-      [
-        ...new Set(
-          products
-            .filter((p) => seriesFilter === "All" || p.series === seriesFilter)
-            .map((p) => p.category)
-            .filter(Boolean),
-        ),
-      ],
-    [products, seriesFilter],
-  );
+  const categories = useMemo(() => {
+    const list = [
+      ...new Set(
+        products
+          .filter((p) => seriesFilter === "All" || p.series === seriesFilter)
+          .map(catOf),
+      ),
+    ].sort();
+    if (category !== "All" && !list.includes(category)) list.push(category);
+    return list;
+  }, [products, seriesFilter, category]);
 
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
     return products.filter((p) => {
       if (seriesFilter !== "All" && p.series !== seriesFilter) return false;
-      if (category !== "All" && p.category !== category) return false;
+      if (category !== "All" && catOf(p) !== category) return false;
       if (!query) return true;
       return (
         p.srNo.toLowerCase().includes(query) ||
@@ -1029,6 +1046,25 @@ function Inventory() {
             </div>
           </div>
         </header>
+
+        {category !== "All" && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-3 sm:px-6">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+              Category: {category}
+              <button
+                type="button"
+                onClick={() => setCategory("All")}
+                aria-label="Clear category filter"
+                className="rounded-full p-0.5 hover:bg-primary/20"
+              >
+                <X size={12} />
+              </button>
+            </span>
+            <span className="text-xs text-muted-foreground">
+              Showing {filteredProducts.length} item(s)
+            </span>
+          </div>
+        )}
 
         {/* ---------- phones: cards ---------- */}
         <ul className="divide-y divide-border border-t border-border md:hidden">
