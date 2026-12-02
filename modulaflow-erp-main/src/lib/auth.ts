@@ -119,12 +119,22 @@ export function getEmployeeAccounts(): EmployeeAccount[] {
   return INITIAL_EMPLOYEE_ACCOUNTS;
 }
 
+// function saveSession(user: AuthUser, token: string) {
+//   sessionStorage.setItem(AUTH_KEY, "true");
+//   sessionStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
+//   sessionStorage.setItem(TOKEN_KEY, token);
+// }
 function saveSession(user: AuthUser, token: string) {
+  // Remove outdated authentication values from previous versions.
+  localStorage.removeItem(AUTH_KEY);
+  localStorage.removeItem(CURRENT_USER_KEY);
+  localStorage.removeItem(TOKEN_KEY);
+
+  // Keep the active login session in Session Storage.
   sessionStorage.setItem(AUTH_KEY, "true");
   sessionStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
   sessionStorage.setItem(TOKEN_KEY, token);
 }
-
 export async function loginWithRole(
   email: string,
   password: string,
@@ -269,14 +279,25 @@ export function login(
   return loginEmployee(id, password).then((result) => result.success);
 }
 
+// export function logout() {
+//   if (typeof window === "undefined") return;
+
+//   sessionStorage.removeItem(AUTH_KEY);
+//   sessionStorage.removeItem(CURRENT_USER_KEY);
+//   sessionStorage.removeItem(TOKEN_KEY);
+// }
 export function logout() {
   if (typeof window === "undefined") return;
 
   sessionStorage.removeItem(AUTH_KEY);
   sessionStorage.removeItem(CURRENT_USER_KEY);
   sessionStorage.removeItem(TOKEN_KEY);
-}
 
+  // Clean up outdated authentication values.
+  localStorage.removeItem(AUTH_KEY);
+  localStorage.removeItem(CURRENT_USER_KEY);
+  localStorage.removeItem(TOKEN_KEY);
+}
 export function getCurrentUser(): AuthUser | null {
   if (typeof window === "undefined") return null;
 

@@ -1,6 +1,7 @@
 ﻿const pool = require("../config/db");
 const operationsModel = require("../models/operationsModel");
 const notify = require("../utils/notify");
+const notificationModel = require("../models/notificationModel");
 
 const ALLOWED_STATUSES = [
   "Not Started",
@@ -34,7 +35,49 @@ const getLinkedActiveEmployee = async (userId) => {
 
   return result.rows[0] || null;
 };
+// Create a notification for an actively assigned employee.
+const notifyAssignedEmployee = async (task, action) => {
+  try {
+    const employeeName = String(task.employee || "").trim();
 
+    if (!employeeName) return;
+
+    const result = await pool.query(
+      `
+        SELECT id, full_name
+        FROM public.employees
+        WHERE LOWER(TRIM(full_name)) = LOWER(TRIM($1))
+          AND LOWER(TRIM(status)) = 'active'
+      `,
+      [employeeName]
+    );
+
+    // Avoid sending notifications if the assignment is ambiguous.
+    if (result.rows.length !== 1) {
+      console.warn(
+        "Task notification skipped: employee not found or assignment is ambiguous.",
+        employeeName
+      );
+      return;
+    }
+
+    const employee = result.rows[0];
+
+    await notificationModel.createNotification({
+      employeeId: employee.id,
+      title: action === "created" ? "New Task Assigned" : "Task Updated",
+      message:
+        action === "created"
+          ? `A new task, ${task.taskId}: ${task.taskActivity}, has been assigned to you.`
+          : `Your task, ${task.taskId}: ${task.taskActivity}, has been updated.`,
+      type: "task",
+      link: "/employee-tasks",
+    });
+  } catch (error) {
+    // Notification failure must not undo a successfully saved task.
+    console.error("Task notification creation error:", error);
+  }
+};
 // GET /api/operations
 const getOperationsTasks = async (req, res) => {
   try {
@@ -128,6 +171,7 @@ const createOperationsTask = async (req, res) => {
     }
 
     const savedTask = await operationsModel.createTask(task);
+    await notifyAssignedEmployee(savedTask, "created");
 
     return res.status(201).json({
       success: true,
@@ -190,7 +234,7 @@ const updateOperationsTask = async (req, res) => {
       req.params.id,
       task
     );
-
+await notifyAssignedEmployee(savedTask, "updated");
     if (!savedTask) {
       return res.status(404).json({
         success: false,
@@ -273,7 +317,7 @@ const updateOperationsTaskStatus = async (req, res) => {
       req.params.id,
       status
     );
-
+await notifyAssignedEmployee(updatedTask, "updated");
     if (!updatedTask) {
       return res.status(404).json({
         success: false,

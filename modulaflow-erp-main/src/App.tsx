@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+﻿import { useMemo } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -48,11 +48,13 @@ import SiteVisitMeasurementPage from "./routes/site-visit-measurement";
 import VendorsPage from "./routes/vendors";
 import WorkOrdersPage from "./routes/work-orders";
 import EmployeeDashboardPage from "./routes/employee-dashboard";
+import EmployeeProjectsPage from "./routes/employee-projects";
 import EmployeeTasksPage from "./routes/employee-tasks";
 import AdminAttendancePage from "./routes/admin-attendance";
 import EmployeeAttendance from "./routes/employee-attendance";
 import AdminLeavesPage from "./routes/admin-leaves";
 import EmployeeLeaves from "./routes/employee-leaves";
+import EmployeeNotificationsPage from "./routes/employee-notifications";
 
 function RequireAuth() {
   const location = useLocation();
@@ -122,9 +124,11 @@ function AppRoutes() {
         <Route element={<RequireEmployee />}>
           <Route path="/employee-dashboard" element={<EmployeeDashboardPage />} />
 
-  <Route path="/employee-tasks" element={<EmployeeTasksPage />} />
+          <Route path="/employee-tasks" element={<EmployeeTasksPage />} />
+          <Route path="/employee-projects" element={<EmployeeProjectsPage />} />
           <Route path="/employee-attendance" element={<EmployeeAttendance />} />
           <Route path="/employee-leaves" element={<EmployeeLeaves />} />
+          <Route path="/employee-notifications" element={<EmployeeNotificationsPage />} />
         </Route>
         <Route element={<RequireNonEmployee />}>
           <Route path="/admin/attendance" element={<AdminAttendancePage />} />
