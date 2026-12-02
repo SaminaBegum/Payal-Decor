@@ -45,6 +45,32 @@ const markAllNotificationsRead = async (req, res) => {
   }
 };
 
+const deleteNotification = async (req, res) => {
+  try {
+    if (!isValidId(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid notification id" });
+    }
+    const ok = await headerModel.deleteNotification(req.params.id);
+    if (!ok) return res.status(404).json({ success: false, message: "Notification not found" });
+    res.status(200).json({ success: true, message: "Notification deleted" });
+  } catch (error) {
+    console.error("Delete notification error:", error);
+    res.status(500).json({ success: false, message: "Failed to delete notification" });
+  }
+};
+
+// DELETE /notifications            -> clears all
+// DELETE /notifications?scope=read -> clears only read ones
+const clearNotifications = async (req, res) => {
+  try {
+    await headerModel.clearNotifications(req.query.scope === "read");
+    res.status(200).json({ success: true, message: "Notifications cleared" });
+  } catch (error) {
+    console.error("Clear notifications error:", error);
+    res.status(500).json({ success: false, message: "Failed to clear notifications" });
+  }
+};
+
 /* --------------------------- MEETINGS ---------------------------- */
 
 const createMeeting = async (req, res) => {
@@ -113,11 +139,26 @@ const sendMessage = async (req, res) => {
     if (!isValidId(req.params.id) || !text) {
       return res.status(400).json({ success: false, message: "Valid thread and message text are required" });
     }
-    const message = await headerModel.createMessage(req.params.id, text);
+    const sender = req.body.sender === "client" ? "client" : "user";
+    const message = await headerModel.createMessage(req.params.id, text, sender);
     res.status(201).json({ success: true, data: message });
   } catch (error) {
     console.error("Send message error:", error);
     res.status(500).json({ success: false, message: "Failed to send message" });
+  }
+};
+
+const ensureThread = async (req, res) => {
+  try {
+    const { leadId, clientName } = req.body;
+    if (!leadId || !clientName) {
+      return res.status(400).json({ success: false, message: "leadId and clientName are required" });
+    }
+    const id = await headerModel.ensureThread(req.body);
+    res.status(200).json({ success: true, data: { id } });
+  } catch (error) {
+    console.error("Ensure thread error:", error);
+    res.status(500).json({ success: false, message: "Failed to open chat" });
   }
 };
 
@@ -138,9 +179,12 @@ module.exports = {
   getSummary,
   markNotificationRead,
   markAllNotificationsRead,
+  deleteNotification,
+  clearNotifications,
   createMeeting,
   updateMeetingStatus,
   getMessages,
   sendMessage,
+  ensureThread,
   markThreadRead,
 };

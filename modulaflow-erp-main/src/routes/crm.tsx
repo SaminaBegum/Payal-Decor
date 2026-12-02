@@ -26,11 +26,13 @@ import {
   Database,
   Copy,
   Send,
+  Video,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/erp/AppShell";
 import { INITIAL_CRM_RECORDS, type CRMLead } from "@/data/crm-data";
-
+import { ScheduleMeetingModal } from "@/components/erp/ScheduleMeetingModal";
+import { openChatForLead } from "@/hooks/useHeaderSummary";
 const API_BASE = (
   import.meta.env["VITE_API_URL"] || "http://localhost:5000/api"
 ).replace(/\/+$/, "");
@@ -212,7 +214,7 @@ function CRMPage() {
 
   // View Details Modal State
   const [viewingLead, setViewingLead] = useState<CRMLead | null>(null);
-
+  const [meetingLead, setMeetingLead] = useState<CRMLead | null>(null);
   // Import Modal State
   const [showImportModal, setShowImportModal] = useState(false);
   const [importText, setImportText] = useState("");
@@ -299,10 +301,10 @@ function CRMPage() {
         const serverLeads = Array.isArray(dbData)
           ? dbData
           : Array.isArray(dbData.leads)
-          ? dbData.leads
-          : Array.isArray(dbData.data)
-          ? dbData.data
-          : null;
+            ? dbData.leads
+            : Array.isArray(dbData.data)
+              ? dbData.data
+              : null;
 
         if (serverLeads && serverLeads.length > 0) {
           // Filter out corrupted leads if any exist on server
@@ -968,30 +970,28 @@ function CRMPage() {
               type="button"
               onClick={handleSyncWithDatabase}
               title={`Database Status: ${dbStatus === "connected" ? "Connected (localhost:5000 / PostgreSQL)" : "Persistent Local DB Cache (Ready)"}`}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold shadow-2xs whitespace-nowrap transition-colors ${
-                dbStatus === "connected"
-                  ? "border-emerald-300 bg-emerald-50/80 text-emerald-800 hover:bg-emerald-100"
-                  : dbStatus === "syncing"
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold shadow-2xs whitespace-nowrap transition-colors ${dbStatus === "connected"
+                ? "border-emerald-300 bg-emerald-50/80 text-emerald-800 hover:bg-emerald-100"
+                : dbStatus === "syncing"
                   ? "border-amber-300 bg-amber-50 text-amber-800"
                   : "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-              }`}
+                }`}
             >
               <Database className="h-3.5 w-3.5 text-emerald-600" />
               <span>
                 {dbStatus === "connected"
                   ? "DB Synced"
                   : dbStatus === "syncing"
-                  ? "Syncing DB..."
-                  : "Sync Database"}
+                    ? "Syncing DB..."
+                    : "Sync Database"}
               </span>
               <span
-                className={`h-2 w-2 rounded-full ${
-                  dbStatus === "connected"
-                    ? "bg-emerald-500 animate-pulse"
-                    : dbStatus === "syncing"
+                className={`h-2 w-2 rounded-full ${dbStatus === "connected"
+                  ? "bg-emerald-500 animate-pulse"
+                  : dbStatus === "syncing"
                     ? "bg-amber-500 animate-spin"
                     : "bg-slate-400"
-                }`}
+                  }`}
               />
             </button>
 
@@ -1010,11 +1010,10 @@ function CRMPage() {
         {/* Feedback Alert Message */}
         {feedbackMsg && (
           <div
-            className={`flex items-center justify-between rounded-xl border p-3 text-sm ${
-              feedbackMsg.type === "success"
-                ? "border-green-200 bg-green-50 text-green-800"
-                : "border-red-200 bg-red-50 text-red-800"
-            }`}
+            className={`flex items-center justify-between rounded-xl border p-3 text-sm ${feedbackMsg.type === "success"
+              ? "border-green-200 bg-green-50 text-green-800"
+              : "border-red-200 bg-red-50 text-red-800"
+              }`}
           >
             <div className="flex items-center gap-2">
               {feedbackMsg.type === "success" ? (
@@ -1295,7 +1294,7 @@ function CRMPage() {
                       Links
                     </th>
                     {/* 13. ACTIONS */}
-                    <th scope="col" className="p-3.5 w-24 text-center">
+                    <th scope="col" className="p-3.5 w-40 text-center">
                       Actions
                     </th>
                   </tr>
@@ -1339,13 +1338,12 @@ function CRMPage() {
                         {/* 4. GENDER / RESIDENT TYPE */}
                         <td className="p-3.5 align-top">
                           <span
-                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${
-                              isBoys
-                                ? "bg-blue-50 text-blue-700 border border-blue-200"
-                                : isGirls
+                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${isBoys
+                              ? "bg-blue-50 text-blue-700 border border-blue-200"
+                              : isGirls
                                 ? "bg-pink-50 text-pink-700 border border-pink-200"
                                 : "bg-purple-50 text-purple-700 border border-purple-200"
-                            }`}
+                              }`}
                           >
                             {lead.genderType}
                           </span>
@@ -1466,23 +1464,22 @@ function CRMPage() {
                         {/* 10. LEAD STATUS */}
                         <td className="p-3.5 align-top text-center">
                           <span
-                            className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold border shadow-2xs ${
-                              (lead.leadStatus || lead.status) === "New"
-                                ? "bg-blue-50 text-blue-700 border-blue-200"
-                                : (lead.leadStatus || lead.status) === "Contacted"
+                            className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold border shadow-2xs ${(lead.leadStatus || lead.status) === "New"
+                              ? "bg-blue-50 text-blue-700 border-blue-200"
+                              : (lead.leadStatus || lead.status) === "Contacted"
                                 ? "bg-blue-50 text-blue-700 border-blue-200"
                                 : (lead.leadStatus || lead.status) === "NotContacted"
-                                ? "bg-amber-50 text-amber-700 border-amber-200"
-                                : (lead.leadStatus || lead.status) === "Pending"
-                                ? "bg-purple-50 text-purple-700 border-purple-200"
-                                : (lead.leadStatus || lead.status) === "Quotation Sent"
-                                ? "bg-indigo-50 text-indigo-700 border-indigo-200"
-                                : (lead.leadStatus || lead.status) === "Closed"
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                : (lead.leadStatus || lead.status) === "Cold"
-                                ? "bg-rose-50 text-rose-700 border-rose-200"
-                                : "bg-gray-100 text-gray-700 border-gray-200"
-                            }`}
+                                  ? "bg-amber-50 text-amber-700 border-amber-200"
+                                  : (lead.leadStatus || lead.status) === "Pending"
+                                    ? "bg-purple-50 text-purple-700 border-purple-200"
+                                    : (lead.leadStatus || lead.status) === "Quotation Sent"
+                                      ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                                      : (lead.leadStatus || lead.status) === "Closed"
+                                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                        : (lead.leadStatus || lead.status) === "Cold"
+                                          ? "bg-rose-50 text-rose-700 border-rose-200"
+                                          : "bg-gray-100 text-gray-700 border-gray-200"
+                              }`}
                           >
                             {lead.leadStatus || lead.status || "New"}
                           </span>
@@ -1522,6 +1519,27 @@ function CRMPage() {
                         {/* 10. ACTIONS */}
                         <td className="p-3.5 align-top text-center">
                           <div className="flex items-center justify-center gap-1">
+
+                            <button
+                              type="button"
+                              onClick={() => setMeetingLead(lead)}
+                              title="Schedule meeting (Google Meet / WhatsApp)"
+                              className="rounded p-1 text-indigo-600 hover:bg-indigo-50 transition-colors"
+                            >
+                              <Video className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openChatForLead(lead).catch((err) =>
+                                  setFeedbackMsg({ type: "error", text: err.message })
+                                )
+                              }
+                              title="Open chat / WhatsApp"
+                              className="rounded p-1 text-emerald-600 hover:bg-emerald-50 transition-colors"
+                            >
+                              <MessageSquare className="h-4 w-4" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => setViewingLead(lead)}
@@ -1654,9 +1672,8 @@ function CRMPage() {
                   </label>
                   <div className="grid grid-cols-2 gap-3">
                     <label
-                      className={`flex items-start gap-2 rounded-lg border p-3 cursor-pointer transition-colors ${
-                        importMode === "append" ? "border-blue-500 bg-blue-50/50" : "border-gray-200"
-                      }`}
+                      className={`flex items-start gap-2 rounded-lg border p-3 cursor-pointer transition-colors ${importMode === "append" ? "border-blue-500 bg-blue-50/50" : "border-gray-200"
+                        }`}
                     >
                       <input
                         type="radio"
@@ -1672,9 +1689,8 @@ function CRMPage() {
                     </label>
 
                     <label
-                      className={`flex items-start gap-2 rounded-lg border p-3 cursor-pointer transition-colors ${
-                        importMode === "replace" ? "border-amber-500 bg-amber-50/50" : "border-gray-200"
-                      }`}
+                      className={`flex items-start gap-2 rounded-lg border p-3 cursor-pointer transition-colors ${importMode === "replace" ? "border-amber-500 bg-amber-50/50" : "border-gray-200"
+                        }`}
                     >
                       <input
                         type="radio"
@@ -2134,21 +2150,20 @@ function CRMPage() {
                       Lead Status
                     </span>
                     <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold border shadow-2xs ${
-                        (viewingLead.leadStatus || viewingLead.status) === "New"
-                          ? "bg-blue-50 text-blue-700 border-blue-200"
-                          : (viewingLead.leadStatus || viewingLead.status) === "Contacted"
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold border shadow-2xs ${(viewingLead.leadStatus || viewingLead.status) === "New"
+                        ? "bg-blue-50 text-blue-700 border-blue-200"
+                        : (viewingLead.leadStatus || viewingLead.status) === "Contacted"
                           ? "bg-amber-50 text-amber-700 border-amber-200"
                           : (viewingLead.leadStatus || viewingLead.status) === "Not Contacted"
-                          ? "bg-amber-50 text-amber-700 border-amber-200"
-                          : (viewingLead.leadStatus || viewingLead.status) === "Pending"
-                          ? "bg-purple-50 text-purple-700 border-purple-200"
-                          : (viewingLead.leadStatus || viewingLead.status) === "Quotation Sent"
-                          ? "bg-indigo-50 text-indigo-700 border-indigo-200"
-                          : (viewingLead.leadStatus || viewingLead.status) === "Closed"
-                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          : "bg-gray-100 text-gray-700 border-gray-200"
-                      }`}
+                            ? "bg-amber-50 text-amber-700 border-amber-200"
+                            : (viewingLead.leadStatus || viewingLead.status) === "Pending"
+                              ? "bg-purple-50 text-purple-700 border-purple-200"
+                              : (viewingLead.leadStatus || viewingLead.status) === "Quotation Sent"
+                                ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                                : (viewingLead.leadStatus || viewingLead.status) === "Closed"
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                  : "bg-gray-100 text-gray-700 border-gray-200"
+                        }`}
                     >
                       {viewingLead.leadStatus || viewingLead.status || "New"}
                     </span>
@@ -2190,6 +2205,14 @@ function CRMPage() {
               </div>
             </div>
           </div>
+        )}
+        {meetingLead && (
+          <ScheduleMeetingModal
+            lead={meetingLead}
+            apiFetch={apiFetch}
+            onClose={() => setMeetingLead(null)}
+            onSaved={(text) => setFeedbackMsg({ type: "success", text })}
+          />
         )}
       </div>
     </AppShell>

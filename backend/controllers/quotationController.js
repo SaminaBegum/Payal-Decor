@@ -1,4 +1,5 @@
 const quotationModel = require("../models/quotationModel");
+const notify = require("../utils/notify");
 
 /**
  * GET /api/quotations - List all quotations with items
@@ -95,6 +96,14 @@ const createQuotation = async (req, res) => {
 
     const created = await quotationModel.createQuotation(req.body);
 
+    await notify({
+      title: "New Quotation Created",
+      message: `Quotation ${created.quotationNo} created for ${customerName.trim()}.`,
+      category: "sales",
+      actionText: "View Quotations",
+      actionUrl: "/quotations",
+    });
+
     return res.status(201).json({
       success: true,
       message: `Quotation #${created.quotationNo} created successfully`,
@@ -133,7 +142,19 @@ const updateQuotation = async (req, res) => {
       });
     }
 
+    const before = await quotationModel.getQuotationById(id);
     const updated = await quotationModel.updateQuotation(id, req.body);
+
+    const isApproved = (q) => /approved|accepted/i.test(String(q?.status || ""));
+    if (isApproved(updated) && !isApproved(before)) {
+      await notify({
+        title: "Quotation Approved",
+        message: `Quotation ${updated.quotationNo} for ${updated.customerName || customerName.trim()} was approved.`,
+        category: "sales",
+        actionText: "Generate Sales Order",
+        actionUrl: "/sales-orders",
+      });
+    }
 
     return res.status(200).json({
       success: true,
@@ -188,6 +209,14 @@ const convertFromEstimate = async (req, res) => {
   try {
     const { estimateId } = req.params;
     const created = await quotationModel.createFromEstimate(estimateId);
+
+    await notify({
+      title: "Quotation Created from Estimate",
+      message: `Quotation ${created.quotationNo} was created from estimate #${estimateId}.`,
+      category: "sales",
+      actionText: "View Quotations",
+      actionUrl: "/quotations",
+    });
 
     return res.status(201).json({
       success: true,

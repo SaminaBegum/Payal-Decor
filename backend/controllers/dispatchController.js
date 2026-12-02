@@ -1,4 +1,5 @@
 const Dispatch = require("../models/dispatchModel");
+const notify = require("../utils/notify");
 
 const STATUSES = ["Pending", "Dispatched", "In Transit", "Delivered", "Cancelled"];
 
@@ -77,6 +78,17 @@ exports.updateDispatchStatus = async (req, res) => {
     if (!dispatch) {
       return res.status(404).json({ success: false, message: "Dispatch not found." });
     }
+
+    if (status === "Dispatched" || status === "Delivered") {
+      await notify({
+        title: status === "Delivered" ? "Order Delivered" : "Order Dispatched",
+        message: `Dispatch for ${dispatch.customerName || "a customer"} is now ${status}.`,
+        category: "production",
+        actionText: "View Dispatch",
+        actionUrl: "/dispatch",
+      });
+    }
+
     res.json({ success: true, dispatch });
   } catch (err) {
     handleError(res, err, "Updating status");

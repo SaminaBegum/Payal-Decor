@@ -4,6 +4,7 @@ const {
   updateWorkOrder,
   deleteWorkOrder,
 } = require("../models/workOrderModel");
+const notify = require("../utils/notify");
 
 const validate = (b) => {
   if (!b.workOrderNo || !String(b.workOrderNo).trim()) return "Work order number is required";
@@ -38,6 +39,13 @@ const addWorkOrder = async (req, res) => {
     const problem = validate(req.body);
     if (problem) return res.status(400).json({ success: false, message: problem });
     const data = await createWorkOrder(req.body);
+    await notify({
+      title: "New Work Order Created",
+      message: `${req.body.workOrderNo} created for ${req.body.customerName} (${req.body.projectName}).`,
+      category: "production",
+      actionText: "View Work Orders",
+      actionUrl: "/work-orders",
+    });
     res.status(201).json({ success: true, data });
   } catch (error) {
     handleError(res, error, "Failed to save work order");
@@ -48,10 +56,24 @@ const editWorkOrder = async (req, res) => {
   try {
     const problem = validate(req.body);
     if (problem) return res.status(400).json({ success: false, message: problem });
-    const data = await updateWorkOrder(Number(req.params.id), req.body);
+    const id = Number(req.params.id);
+    const before = (await getAllWorkOrders()).find((w) => Number(w.id) === id);
+    const data = await updateWorkOrder(id, req.body);
     if (!data) {
       return res.status(404).json({ success: false, message: "Work order not found" });
     }
+
+    const isDone = (w) => /complete/i.test(String(w?.status || ""));
+    if (isDone(data) && !isDone(before)) {
+      await notify({
+        title: "Work Order Completed",
+        message: `${data.workOrderNo || req.body.workOrderNo} for ${req.body.customerName} (${req.body.projectName}) is completed.`,
+        category: "production",
+        actionText: "View Work Orders",
+        actionUrl: "/work-orders",
+      });
+    }
+
     res.status(200).json({ success: true, data });
   } catch (error) {
     handleError(res, error, "Failed to update work order");
