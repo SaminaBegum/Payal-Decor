@@ -54,6 +54,7 @@ import AdminAttendancePage from "./routes/admin-attendance";
 import EmployeeAttendance from "./routes/employee-attendance";
 import AdminLeavesPage from "./routes/admin-leaves";
 import EmployeeLeaves from "./routes/employee-leaves";
+import EmployeeHelp from "./routes/employee-help";
 import EmployeeNotificationsPage from "./routes/employee-notifications";
 
 function RequireAuth() {
@@ -128,6 +129,7 @@ function AppRoutes() {
           <Route path="/employee-projects" element={<EmployeeProjectsPage />} />
           <Route path="/employee-attendance" element={<EmployeeAttendance />} />
           <Route path="/employee-leaves" element={<EmployeeLeaves />} />
+          <Route path="/employee-help" element={<EmployeeHelp />} />
           <Route path="/employee-notifications" element={<EmployeeNotificationsPage />} />
         </Route>
         <Route element={<RequireNonEmployee />}>

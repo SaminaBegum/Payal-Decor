@@ -3,6 +3,7 @@ const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const corsOptions = require("./config/cors");
+const supportRoutes = require("./routes/supportRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
 // Import routes
 const authRoutes = require("./routes/authRoutes");
@@ -105,6 +106,7 @@ app.use("/api/admin/attendance", adminAttendanceRoutes);
 app.use("/api/leaves", leaveRoutes);
 app.use("/api/admin/leaves", adminLeaveRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/support", supportRoutes);
 
 // CRM routes
 app.use("/api/crm", crmRoutes);
