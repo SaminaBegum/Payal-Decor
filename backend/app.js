@@ -20,6 +20,7 @@ const purchaseRoutes = require("./routes/purchaseRoutes");
 const reportsRoutes = require("./routes/reportsRoutes");
 const installationRoutes = require("./routes/installationRoutes");
 const projectRoutes = require("./routes/projectRoutes");
+const employeeProjectRoutes = require("./routes/employeeProjectRoutes");
 const dispatchRoutes = require("./routes/dispatchRoutes");
 const productRoutes = require("./routes/productRoutes");
 const authMiddleware = require("./middleware/authMiddleware");
@@ -59,6 +60,7 @@ const adminAttendanceRoutes = require("./routes/adminAttendanceRoutes");
 const leaveRoutes = require("./routes/leaveRoutes");
 const adminLeaveRoutes = require("./routes/adminLeaveRoutes");
 const adminUserRoutes = require("./routes/adminUserRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
 // General rate limiter for all API endpoints
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -103,6 +105,7 @@ app.use("/api/attendance", attendanceRoutes);
 app.use("/api/admin/attendance", adminAttendanceRoutes);
 app.use("/api/leaves", leaveRoutes);
 app.use("/api/admin/leaves", adminLeaveRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 // CRM routes
 app.use("/api/crm", crmRoutes);
@@ -143,6 +146,7 @@ app.use("/api/installations", installationRoutes);
 
 // Project routes
 app.use("/api/projects", projectRoutes);
+app.use("/api/employee-projects", employeeProjectRoutes);
 // Dispatch & Delivery routes
 app.use("/api/dispatches", dispatchRoutes);
 
