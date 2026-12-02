@@ -1,5 +1,6 @@
 ﻿const pool = require("../config/db");
 const operationsModel = require("../models/operationsModel");
+const notify = require("../utils/notify");
 
 const ALLOWED_STATUSES = [
   "Not Started",
@@ -265,6 +266,9 @@ const updateOperationsTaskStatus = async (req, res) => {
       }
     }
 
+    // Read the task before the update so we only notify on a real transition
+    const previousTask = await operationsModel.getTaskById(req.params.id);
+
     const updatedTask = await operationsModel.updateTaskStatus(
       req.params.id,
       status
@@ -274,6 +278,21 @@ const updateOperationsTaskStatus = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "Operations task not found.",
+      });
+    }
+
+    const wasCompleted =
+      String(previousTask?.status || "").trim().toLowerCase() === "completed";
+    const isCompleted =
+      String(updatedTask.status || "").trim().toLowerCase() === "completed";
+
+    if (isCompleted && !wasCompleted) {
+      await notify({
+        title: "Operations Task Completed",
+        message: `${updatedTask.task_id || updatedTask.taskId || "A task"} (${updatedTask.task_activity || updatedTask.taskActivity || ""}) was completed.`,
+        category: "production",
+        actionText: "View Operations",
+        actionUrl: "/operations",
       });
     }
 
