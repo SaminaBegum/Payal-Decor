@@ -4,6 +4,7 @@ const {
   updatePayment,
   deletePayment,
 } = require("../models/paymentModel");
+const notify = require("../utils/notify");
 
 const PAYMENT_TYPES = ["Received", "Paid"];
 const PAYMENT_MODES = ["Cash", "Bank Transfer", "UPI", "Cheque"];
@@ -108,6 +109,18 @@ const addPayment = async (req, res) => {
     }
 
     const row = await createPayment(data);
+
+    // Notify on money coming in
+    if (/^received$/i.test(row.payment_type)) {
+      await notify({
+        title: "Payment Received",
+        message: `${row.payment_no || "A payment"} of ₹${Number(row.amount).toLocaleString("en-IN")} received from ${row.party_name}.`,
+        category: "production",
+        actionText: "View Payments",
+        actionUrl: "/payments",
+      });
+    }
+
     return res.status(201).json({ success: true, data: toApi(row) });
   } catch (err) {
     return handleError(res, err, "Create payment error");
@@ -129,10 +142,27 @@ const editPayment = async (req, res) => {
       return res.status(400).json({ success: false, message: error });
     }
 
+    // Read current row first so we can detect a real status change
+    const beforeRows = await getAllPayments();
+    const before = beforeRows.find((p) => Number(p.id) === id);
+
     const row = await updatePayment(id, data);
 
     if (!row) {
       return res.status(404).json({ success: false, message: "Payment not found" });
+    }
+
+    const wasCompleted = /^completed$/i.test(String(before?.status || ""));
+    const isCompleted = /^completed$/i.test(String(row.status || ""));
+
+    if (isCompleted && !wasCompleted) {
+      await notify({
+        title: "Payment Completed",
+        message: `${row.payment_no || "A payment"} of ₹${Number(row.amount).toLocaleString("en-IN")} (${row.party_name}) is completed.`,
+        category: "production",
+        actionText: "View Payments",
+        actionUrl: "/payments",
+      });
     }
 
     return res.json({ success: true, data: toApi(row) });
