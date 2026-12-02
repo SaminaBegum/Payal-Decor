@@ -5,6 +5,7 @@ const {
   updateProject,
   deleteProject,
 } = require("../models/projectModel");
+const notify = require("../utils/notify");
 
 const listProjects = async (req, res) => {
   try {
@@ -44,10 +45,24 @@ const editProject = async (req, res) => {
     if (!req.body.name || !String(req.body.name).trim()) {
       return res.status(400).json({ success: false, message: "Project name is required" });
     }
-    const project = await updateProject(String(req.params.id), req.body);
+    const id = String(req.params.id);
+    const before = (await getAllProjects()).find((p) => String(p.id) === id);
+    const project = await updateProject(id, req.body);
     if (!project) {
       return res.status(404).json({ success: false, message: "Project not found" });
     }
+
+    const isDone = (p) => /complete/i.test(String(p?.status || ""));
+    if (isDone(project) && !isDone(before)) {
+      await notify({
+        title: "Project Completed",
+        message: `Project "${project.name || req.body.name}" was marked completed.`,
+        category: "production",
+        actionText: "View Projects",
+        actionUrl: "/projects",
+      });
+    }
+
     res.status(200).json({ success: true, project });
   } catch (error) {
     console.error("Update project error:", error);

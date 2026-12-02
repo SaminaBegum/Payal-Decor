@@ -5,6 +5,7 @@ const {
   deleteJob,
   getAllBoms,
 } = require("../models/productionModel");
+const notify = require("../utils/notify");
 
 const validate = (b) => {
   if (!b.workOrderNo || !String(b.workOrderNo).trim()) return "Work order number is required";
@@ -51,10 +52,24 @@ const editJob = async (req, res) => {
   try {
     const problem = validate(req.body);
     if (problem) return res.status(400).json({ success: false, message: problem });
-    const data = await updateJob(Number(req.params.id), req.body);
+    const id = Number(req.params.id);
+    const before = (await getAllJobs()).find((j) => Number(j.id) === id);
+    const data = await updateJob(id, req.body);
     if (!data) {
       return res.status(404).json({ success: false, message: "Production job not found" });
     }
+
+    const isDone = (j) => /complete/i.test(String(j?.status || ""));
+    if (isDone(data) && !isDone(before)) {
+      await notify({
+        title: "Production Job Completed",
+        message: `${req.body.productName} (${req.body.workOrderNo}) finished production.`,
+        category: "production",
+        actionText: "View Production",
+        actionUrl: "/production",
+      });
+    }
+
     res.status(200).json({ success: true, data });
   } catch (error) {
     handleError(res, error, "Failed to update production job");
