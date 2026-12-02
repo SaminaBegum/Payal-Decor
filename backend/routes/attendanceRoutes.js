@@ -9,8 +9,6 @@ const {
   employeeCheckIn,
   employeeCheckOut,
   getAttendanceHistory,
-  submitDailyProgress,
-  getDailyProgressHistory,
 } = require("../controllers/attendanceController");
 
 // All attendance endpoints require authentication.
@@ -23,7 +21,5 @@ router.get("/today", getMyAttendanceStatus);
 router.post("/check-in", employeeCheckIn);
 router.post("/check-out", employeeCheckOut);
 router.get("/history", getAttendanceHistory);
-router.post("/progress", submitDailyProgress);
-router.get("/progress", getDailyProgressHistory);
 
 module.exports = router;

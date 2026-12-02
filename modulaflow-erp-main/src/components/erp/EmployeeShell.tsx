@@ -2,7 +2,6 @@
 import {
   LayoutDashboard,
   CheckSquare,
-  FolderKanban,
   TrendingUp,
   Clock,
   CalendarDays,
@@ -21,7 +20,6 @@ import { HeaderActions } from "@/components/erp/HeaderActions";
 const EMPLOYEE_NAV = [
   { label: "My Dashboard", icon: LayoutDashboard, to: "/employee-dashboard" },
   { label: "My Tasks", icon: CheckSquare, to: "/employee-tasks" },
-  { label: "My Projects", icon: FolderKanban, to: "/employee-projects" },
   { label: "Daily Progress", icon: TrendingUp, to: "/employee-progress" },
   { label: "My Attendance", icon: Clock, to: "/employee-attendance" },
   { label: "My Leaves", icon: CalendarDays, to: "/employee-leaves" },

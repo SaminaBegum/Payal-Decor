@@ -179,7 +179,14 @@ async function getDashboardSummary(req, res) {
       return r.rows.map((x) => ({
         name: x.name,
         customer: x.customer || "",
-        status: ["Completed", "Pending"].includes(x.status) ? x.status : "In Progress",
+        status:
+          x.status === "Completed"
+            ? "Completed"
+            : x.status === "Pending"
+              ? "Pending"
+              : x.status === "OnHold"
+                ? "On Hold"
+                : "In Progress",
         progress: Math.min(100, Math.max(0, Number(x.progress))),
         value: Number(x.value),
       }));

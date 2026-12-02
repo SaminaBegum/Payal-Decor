@@ -1,5 +1,6 @@
 const {
   getAllProjects,
+  getProjectCustomers,
   createProject,
   updateProject,
   deleteProject,
@@ -8,11 +9,20 @@ const {
 const listProjects = async (req, res) => {
   try {
     const projects = await getAllProjects(req.query.status);
-    // frontend "projects" key वाचतो
     res.status(200).json({ success: true, projects });
   } catch (error) {
     console.error("List projects error:", error);
     res.status(500).json({ success: false, message: "Failed to load projects" });
+  }
+};
+
+const listProjectCustomers = async (req, res) => {
+  try {
+    const customers = await getProjectCustomers();
+    res.status(200).json({ success: true, customers });
+  } catch (error) {
+    console.error("List project customers error:", error);
+    res.status(500).json({ success: false, message: "Failed to load customers" });
   }
 };
 
@@ -34,7 +44,7 @@ const editProject = async (req, res) => {
     if (!req.body.name || !String(req.body.name).trim()) {
       return res.status(400).json({ success: false, message: "Project name is required" });
     }
-    const project = await updateProject(Number(req.params.id), req.body);
+    const project = await updateProject(String(req.params.id), req.body);
     if (!project) {
       return res.status(404).json({ success: false, message: "Project not found" });
     }
@@ -47,7 +57,7 @@ const editProject = async (req, res) => {
 
 const removeProject = async (req, res) => {
   try {
-    const deleted = await deleteProject(Number(req.params.id));
+    const deleted = await deleteProject(String(req.params.id));
     if (!deleted) {
       return res.status(404).json({ success: false, message: "Project not found" });
     }
@@ -58,4 +68,10 @@ const removeProject = async (req, res) => {
   }
 };
 
-module.exports = { listProjects, addProject, editProject, removeProject };
+module.exports = {
+  listProjects,
+  listProjectCustomers,
+  addProject,
+  editProject,
+  removeProject,
+};
