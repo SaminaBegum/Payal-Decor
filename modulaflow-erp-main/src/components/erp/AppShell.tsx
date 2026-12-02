@@ -1,3 +1,4 @@
+﻿import { ADMIN_API, adminFetch } from "@/lib/adminApi";
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -78,7 +79,7 @@ function Sidebar({ open }: { open: boolean }) {
           localStorage.getItem("token") ??
           localStorage.getItem("authToken") ??
           localStorage.getItem("accessToken");
-        const res = await fetch("http://localhost:5000/api/admin/module-settings", {
+        const res = await adminFetch(ADMIN_API + "/module-settings", {
           headers: token ? { Authorization: "Bearer " + token } : {},
         });
         if (!res.ok) return;
@@ -250,4 +251,5 @@ export function AppShell({
     </div>
   );
 }
+
 

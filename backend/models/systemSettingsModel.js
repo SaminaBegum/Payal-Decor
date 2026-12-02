@@ -1,4 +1,4 @@
-const pool = require("../config/db");
+﻿const pool = require("../config/db");
 
 const DEFAULTS = {
   companyName: "Payal Decor Pvt. Ltd.",
@@ -145,7 +145,7 @@ const logChange = async (action, details, actor) => {
     );
     await pool.query(
       "DELETE FROM audit_logs WHERE created_at < NOW() - make_interval(days => $1::int)",
-      [Math.round(Number(cfg.retentionDays)) || 90]
+      [Math.max(1, Math.round(Number(cfg.retentionDays)) || 90)]
     );
   } catch (err) {
     console.warn("Audit log skipped:", err.message);
@@ -164,6 +164,7 @@ module.exports = {
   getGeneral, saveGeneral, getCompany, saveCompany,
   SECTIONS, getSection, saveSection, logChange, listAuditLogs,
 };
+
 
 
 

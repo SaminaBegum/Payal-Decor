@@ -1,4 +1,7 @@
-const model = require("../models/systemSettingsModel");
+﻿const model = require("../models/systemSettingsModel");
+
+const actorOf = (req) =>
+  (req.user && (req.user.email || req.user.name || String(req.user.id || ""))) || "Unknown";
 
 const ALLOWED = [
   "companyName", "address", "phone", "email",
@@ -23,13 +26,14 @@ exports.updateSettings = async (req, res) => {
     if (clean.sessionTimeout !== undefined) {
       clean.sessionTimeout = Number(clean.sessionTimeout) || 30;
     }
-    res.json(await model.saveGeneral(clean));
+    const saved = await model.saveGeneral(clean);
+    await model.logChange("Settings updated", "general settings were changed", actorOf(req));
+    res.json(saved);
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to save settings" });
   }
 };
-
 
 const COMPANY_ALLOWED = [
   "gstNumber", "panNumber", "cinNumber",
@@ -52,7 +56,9 @@ exports.updateCompany = async (req, res) => {
     for (const k of COMPANY_ALLOWED) {
       if (req.body[k] !== undefined) clean[k] = req.body[k];
     }
-    res.json(await model.saveCompany(clean));
+    const saved = await model.saveCompany(clean);
+    await model.logChange("Settings updated", "company settings were changed", actorOf(req));
+    res.json(saved);
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to save company settings" });
@@ -86,12 +92,15 @@ exports.getSection = (name) => async (req, res) => {
 exports.updateSection = (name) => async (req, res) => {
   try {
     const clean = coerceSection(model.SECTIONS[name].defaults, req.body || {});
+    if (
+      name === "audit" &&
+      clean.retentionDays !== undefined &&
+      (!Number.isInteger(clean.retentionDays) || clean.retentionDays < 1)
+    ) {
+      return res.status(400).json({ message: "Retention days must be a whole number, minimum 1." });
+    }
     const saved = await model.saveSection(name, clean);
-    await model.logChange(
-      "Settings updated",
-      name + " settings were changed",
-      (req.user && (req.user.email || req.user.name)) || "Admin"
-    );
+    await model.logChange("Settings updated", name + " settings were changed", actorOf(req));
     res.json(saved);
   } catch (err) {
     console.error(err);

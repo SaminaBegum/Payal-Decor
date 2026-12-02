@@ -1,5 +1,9 @@
-const router = require("express").Router();
+﻿const router = require("express").Router();
+const authMiddleware = require("../middleware/authMiddleware");
+const roleMiddleware = require("../middleware/roleMiddleware");
 const ctrl = require("../controllers/adminUserController");
+
+router.use(authMiddleware, roleMiddleware("Admin"));
 
 router.get("/roles", ctrl.getRoles);
 router.get("/users", ctrl.getUsers);
@@ -14,4 +18,5 @@ router.put("/roles/:id/permissions", ctrl.saveRolePermissions);
 
 router.get("/module-settings", ctrl.getModuleSettings);
 router.patch("/module-settings/:id", ctrl.toggleModuleSetting);
+
 module.exports = router;

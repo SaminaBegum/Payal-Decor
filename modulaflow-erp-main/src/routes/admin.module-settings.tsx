@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 
-const API = "http://localhost:5000/api/admin";
+import { ADMIN_API as API, adminFetch } from "@/lib/adminApi";
 
 type ModuleItem = {
   id: number;
@@ -18,7 +18,7 @@ function authHeaders(): Record<string, string> {
 }
 
 async function request(path: string, options: RequestInit = {}) {
-  const res = await fetch(`${API}${path}`, {
+  const res = await adminFetch(`${API}${path}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -78,7 +78,7 @@ function ModuleSettingsPage() {
     <div className="space-y-6">
       <div>
         <div className="mb-3 text-sm text-muted-foreground">
-          Admin &nbsp;›&nbsp; Module Settings
+          Admin &nbsp;â€º&nbsp; Module Settings
         </div>
         <h1 className="text-2xl font-semibold">Module Settings</h1>
         <p className="text-muted-foreground">
@@ -126,7 +126,7 @@ function ModuleSettingsPage() {
                 type="button"
                 className="mt-4 rounded-md border px-3 py-2 text-sm hover:bg-muted"
               >
-                Configure →
+                Configure â†’
               </button>
             </div>
           ))}

@@ -1,5 +1,10 @@
-const bcrypt = require("bcryptjs"); // login मध्ये bcrypt वापरले असेल तर "bcrypt" लिहा
+﻿const bcrypt = require("bcryptjs");
 const model = require("../models/adminUserModel");
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
+const ALLOWED_ROLES = ["Admin", "Manager", "Employee"];
+const MIN_PASSWORD = 8;
 
 const toDto = (u) => ({
   id: u.id,
@@ -14,11 +19,14 @@ const toDto = (u) => ({
 
 const validate = ({ name, email, mobile, role }) => {
   if (!name || !name.trim()) return "Full name is required.";
-  if (!email || !/^\S+@\S+\.\S+$/.test(email)) return "Valid email is required.";
+  if (!email || email.length > 254 || !EMAIL_RE.test(email)) return "Valid email is required.";
   if (!mobile || !/^\d{10}$/.test(mobile)) return "Mobile number must be 10 digits.";
-  if (!role) return "Role is required.";
+  if (!ALLOWED_ROLES.includes(role)) return "Role must be Admin, Manager or Employee.";
   return null;
 };
+
+const passwordError = (p) =>
+  !p || p.length < MIN_PASSWORD ? "Password must be at least " + MIN_PASSWORD + " characters." : null;
 
 exports.getUsers = async (req, res) => {
   try {
@@ -41,11 +49,9 @@ exports.getRoles = async (req, res) => {
 exports.createUser = async (req, res) => {
   try {
     const { name, email, mobile, role, department, password, status } = req.body;
-    const error = validate(req.body);
+    const error = validate(req.body) || passwordError(password);
     if (error) return res.status(400).json({ message: error });
-    if (!password || password.length < 6)
-      return res.status(400).json({ message: "Password must be at least 6 characters." });
-    if (await model.emailExists(email))
+    if (await model.emailExists(email.trim()))
       return res.status(409).json({ message: "A user with this email already exists." });
 
     const user = await model.create({
@@ -64,16 +70,26 @@ exports.createUser = async (req, res) => {
   }
 };
 
+const lastAdminBlocked = async (existing, newRole, newActive) => {
+  const losesAdmin = existing.role === "Admin" && existing.is_active && (newRole !== "Admin" || !newActive);
+  return losesAdmin && (await model.countActiveAdmins(existing.id)) === 0;
+};
+
 exports.updateUser = async (req, res) => {
   try {
-    const id = Number(req.params.id);
+    const id = req.params.id;
+    if (!UUID_RE.test(id)) return res.status(400).json({ message: "Invalid user id." });
     const { name, email, mobile, role, department, password, status } = req.body;
-    const error = validate(req.body);
+    const error = validate(req.body) || (password ? passwordError(password) : null);
     if (error) return res.status(400).json({ message: error });
-    if (password && password.length < 6)
-      return res.status(400).json({ message: "Password must be at least 6 characters." });
-    if (await model.emailExists(email, id))
+
+    const existing = await model.findById(id);
+    if (!existing) return res.status(404).json({ message: "User not found." });
+    if (await model.emailExists(email.trim(), id))
       return res.status(409).json({ message: "A user with this email already exists." });
+    const isActive = status !== "Inactive";
+    if (await lastAdminBlocked(existing, role, isActive))
+      return res.status(400).json({ message: "At least one active Admin must remain." });
 
     const user = await model.update(id, {
       name: name.trim(),
@@ -81,10 +97,9 @@ exports.updateUser = async (req, res) => {
       mobile,
       role,
       department,
-      isActive: status !== "Inactive",
+      isActive,
       passwordHash: password ? await bcrypt.hash(password, 10) : null,
     });
-    if (!user) return res.status(404).json({ message: "User not found." });
     res.json(toDto(user));
   } catch (err) {
     console.error(err);
@@ -94,14 +109,20 @@ exports.updateUser = async (req, res) => {
 
 exports.toggleStatus = async (req, res) => {
   try {
-    const user = await model.setActive(Number(req.params.id), !!req.body.isActive);
-    if (!user) return res.status(404).json({ message: "User not found." });
-    res.json(toDto(user));
+    const id = req.params.id;
+    if (!UUID_RE.test(id)) return res.status(400).json({ message: "Invalid user id." });
+    const existing = await model.findById(id);
+    if (!existing) return res.status(404).json({ message: "User not found." });
+    const isActive = !!req.body.isActive;
+    if (await lastAdminBlocked(existing, existing.role, isActive))
+      return res.status(400).json({ message: "At least one active Admin must remain." });
+    res.json(toDto(await model.setActive(id, isActive)));
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to update status." });
   }
 };
+
 const roleDto = (r) => ({
   id: r.id,
   name: r.name,
@@ -120,34 +141,17 @@ exports.getRolesFull = async (req, res) => {
 };
 
 exports.createRole = async (req, res) => {
-  try {
-    const { name, description, status } = req.body;
-    if (!name || !name.trim())
-      return res.status(400).json({ message: "Role name is required." });
-    if (await model.roleNameExists(name.trim()))
-      return res.status(409).json({ message: "This role already exists." });
-    const role = await model.createRole({
-      name: name.trim(),
-      description: (description || "").trim() || "No description provided",
-      isActive: status !== "Inactive",
-    });
-    res.status(201).json(roleDto(role));
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: "Failed to create role." });
-  }
+  return res.status(400).json({ message: "Only Admin, Manager and Employee roles are supported for now." });
 };
 
 exports.deleteRole = async (req, res) => {
   try {
     const role = await model.findRoleById(Number(req.params.id));
     if (!role) return res.status(404).json({ message: "Role not found." });
-    if (role.name === "Admin")
-      return res.status(400).json({ message: "Admin role cannot be deleted." });
+    if (ALLOWED_ROLES.includes(role.name))
+      return res.status(400).json({ message: "Built-in roles cannot be deleted." });
     if ((await model.countUsersWithRole(role.name)) > 0)
-      return res
-        .status(400)
-        .json({ message: "Users are assigned to this role. Reassign them first." });
+      return res.status(400).json({ message: "Users are assigned to this role. Reassign them first." });
     await model.deleteRole(role.id);
     res.json({ message: "Role deleted." });
   } catch (err) {
@@ -189,6 +193,7 @@ exports.saveRolePermissions = async (req, res) => {
     res.status(500).json({ message: "Failed to save permissions." });
   }
 };
+
 exports.getModuleSettings = async (req, res) => {
   try {
     res.json(await model.findModuleSettings());

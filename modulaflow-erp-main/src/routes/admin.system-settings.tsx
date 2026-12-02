@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 
-const API = "http:" + "//localhost:5000" + "/api/admin/system-settings";
+import { ADMIN_API, adminFetch } from "@/lib/adminApi";
+const API = ADMIN_API + "/system-settings";
 
 type Settings = {
   companyName: string;
@@ -115,7 +116,7 @@ function GeneralSettings() {
   const [isError, setIsError] = useState(false);
 
   useEffect(() => {
-    fetch(API)
+    adminFetch(API)
       .then((r) => {
         if (!r.ok) throw new Error(`Request failed (${r.status})`);
         return r.json();
@@ -141,7 +142,7 @@ function GeneralSettings() {
     setMsg("");
     setIsError(false);
     try {
-      const r = await fetch(API, {
+      const r = await adminFetch(API, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
@@ -464,7 +465,7 @@ function CompanySettings() {
   const [isError, setIsError] = useState(false);
 
   useEffect(() => {
-    fetch(url)
+    adminFetch(url)
       .then((r) => {
         if (!r.ok) throw new Error(`Request failed (${r.status})`);
         return r.json();
@@ -487,7 +488,7 @@ function CompanySettings() {
     setMsg("");
     setIsError(false);
     try {
-      const r = await fetch(url, {
+      const r = await adminFetch(url, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
@@ -695,7 +696,7 @@ function SettingsSection({
   const [isError, setIsError] = useState(false);
 
   useEffect(() => {
-    fetch(url)
+    adminFetch(url)
       .then((r) => {
         if (!r.ok) throw new Error(`Request failed (${r.status})`);
         return r.json();
@@ -718,7 +719,7 @@ function SettingsSection({
     setMsg("");
     setIsError(false);
     try {
-      const r = await fetch(url, {
+      const r = await adminFetch(url, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
@@ -857,7 +858,7 @@ function AuditLogTable({ refreshKey }: { refreshKey: number }) {
   useEffect(() => {
     setLoading(true);
     setError("");
-    fetch(API + "/audit-logs")
+    adminFetch(API + "/audit-logs")
       .then((r) => {
         if (!r.ok) throw new Error(`Request failed (${r.status})`);
         return r.json();
@@ -941,5 +942,6 @@ function AuditSettings() {
 }
 
 export default SystemSettingsPage;
+
 
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import {
   Search,
   RefreshCw,
@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 
-const API = "http://localhost:5000/api/admin";
+import { ADMIN_API as API, adminFetch } from "@/lib/adminApi";
 
 const DEPARTMENTS = [
   "Management", "Projects", "Sales", "Purchase",
@@ -49,7 +49,7 @@ const emptyForm: FormState = {
 };
 
 async function request(path: string, options?: RequestInit) {
-  const res = await fetch(`${API}${path}`, {
+  const res = await adminFetch(`${API}${path}`, {
     headers: { "Content-Type": "application/json" },
     ...options,
   });

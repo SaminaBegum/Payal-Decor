@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 
-const API = "http://localhost:5000/api/admin";
+import { ADMIN_API as API, adminFetch } from "@/lib/adminApi";
 
 type Role = {
   id: number;
@@ -46,7 +46,7 @@ const buildPermissions = (
   );
 
 async function request(path: string, options?: RequestInit) {
-  const res = await fetch(`${API}${path}`, {
+  const res = await adminFetch(`${API}${path}`, {
     headers: { "Content-Type": "application/json" },
     ...options,
   });
@@ -198,7 +198,7 @@ function RolesPermissionsPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="mb-3 text-sm text-muted-foreground">
-            Admin &nbsp;›&nbsp; Roles & Permissions
+            Admin &nbsp;â€º&nbsp; Roles & Permissions
           </div>
           <h1 className="text-2xl font-semibold">Roles & Permissions</h1>
           <p className="mt-1 text-muted-foreground">
@@ -386,7 +386,7 @@ function RolesPermissionsPage() {
                 onClick={resetAddForm}
                 className="text-2xl leading-none text-muted-foreground hover:text-foreground"
               >
-                ×
+                Ã—
               </button>
             </div>
 
