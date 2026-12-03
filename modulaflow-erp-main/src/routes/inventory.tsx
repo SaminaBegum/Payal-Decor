@@ -263,7 +263,7 @@ function ProductImage({
             className="h-full w-full bg-white object-contain"
           />
         ) : (
-<ImageIcon size={16} />
+          <ImageIcon size={16} />
         )}
       </button>
 
