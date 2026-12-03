@@ -70,13 +70,24 @@ const getMyEmployeeProfile = async (req, res) => {
 };
 const createEmployee = async (req, res) => {
   try {
-    const {
-      full_name,
-      email,
-      phone,
-      designation,
-      department,
-    } = req.body;
+   const {
+  full_name,
+  email,
+  phone,
+  designation,
+  department,
+  role = "Employee",
+} = req.body;
+
+const allowedRoles = ["Employee", "Manager"];
+const normalizedRole = String(role).trim();
+
+if (!allowedRoles.includes(normalizedRole)) {
+  return res.status(400).json({
+    success: false,
+    message: "Role must be either Employee or Manager.",
+  });
+}
 
     if (!full_name || !String(full_name).trim()) {
       return res.status(400).json({
@@ -105,14 +116,15 @@ const createEmployee = async (req, res) => {
     const temporaryPassword = generateTempPassword();
     const password_hash = await hashPassword(temporaryPassword);
 
-    const employee = await createEmployeeWithUser({
-      full_name: cleanName,
-      email: cleanEmail,
-      phone: phone ? String(phone).trim() : "",
-      designation: designation ? String(designation).trim() : "",
-      department: department ? String(department).trim() : "",
-      password_hash,
-    });
+   const employee = await createEmployeeWithUser({
+  full_name: cleanName,
+  email: cleanEmail,
+  phone: phone ? String(phone).trim() : "",
+  designation: designation ? String(designation).trim() : "",
+  department: department ? String(department).trim() : "",
+  password_hash,
+  role: normalizedRole,
+});
 
     return res.status(201).json({
       success: true,

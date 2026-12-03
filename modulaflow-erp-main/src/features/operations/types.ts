@@ -68,6 +68,7 @@ export interface TaskForm {
 export interface EmployeeFormValues {
   name: string;
   role: string;
+  accountRole: "Employee" | "Manager";
   dept: string;
   email: string;
   phone: string;

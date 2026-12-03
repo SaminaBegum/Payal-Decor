@@ -20,7 +20,27 @@ const getAdminAttendanceOverview = async (req, res) => {
         });
       }
     }
+let departmentFilter = null;
 
+if (String(req.user?.role || "").trim().toLowerCase() === "manager") {
+  const managerResult = await pool.query(
+    `SELECT department
+     FROM public.employees
+     WHERE user_id = $1
+       AND LOWER(TRIM(status)) = 'active'
+     LIMIT 1`,
+    [req.user.id]
+  );
+
+  departmentFilter = managerResult.rows[0]?.department;
+
+  if (!departmentFilter || !String(departmentFilter).trim()) {
+    return res.status(403).json({
+      success: false,
+      message: "No active department is linked to this Manager account.",
+    });
+  }
+}
     const allowedStatuses = [
       "All",
       "Present",
@@ -78,8 +98,12 @@ const getAdminAttendanceOverview = async (req, res) => {
          ON a.employee_id = e.id
          AND a.attendance_date = sd.attendance_date
        WHERE e.status = 'Active'
+  AND (
+    $2::text IS NULL
+    OR LOWER(TRIM(e.department)) = LOWER(TRIM($2))
+  )
        ORDER BY e.full_name ASC`,
-      [date || null]
+    [date || null, departmentFilter]
     );
 
     const allRecords = result.rows;

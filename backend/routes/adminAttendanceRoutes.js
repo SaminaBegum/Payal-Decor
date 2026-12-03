@@ -1,22 +1,4 @@
 
-// const express = require("express");
-// const router = express.Router();
-
-// const authMiddleware = require("../middleware/authMiddleware");
-// const roleMiddleware = require("../middleware/roleMiddleware");
-
-// const {
-//   getAdminAttendanceOverview,
-// } = require("../controllers/adminAttendanceController");
-
-// // Require login and Admin authorization.
-// router.use(authMiddleware);
-// router.use(roleMiddleware("Admin"));
-
-// // GET /api/admin/attendance
-// router.get("/", getAdminAttendanceOverview);
-
-// module.exports = router;
 
 
 const express = require("express");
@@ -35,7 +17,7 @@ const {
 
 // Require login and Admin authorization.
 router.use(authMiddleware);
-router.use(roleMiddleware("Admin"));
+router.use(roleMiddleware("Admin", "Manager"));
 
 // Daily attendance overview
 router.get("/", getAdminAttendanceOverview);

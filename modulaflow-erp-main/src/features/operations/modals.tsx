@@ -364,6 +364,21 @@ export function EmployeeFormModal({
           <Field label="Phone number">
             <input type="tel" className={inputClass} value={v.phone} onChange={(e) => set("phone", e.target.value)} placeholder="e.g. 9876543210" />
           </Field>
+          {mode === "add" && (
+  <Field label="Account Role" required>
+    <select
+      required
+      className={inputClass}
+      value={v.accountRole}
+      onChange={(e) =>
+        set("accountRole", e.target.value as "Employee" | "Manager")
+      }
+    >
+      <option value="Employee">Employee</option>
+      <option value="Manager">Manager</option>
+    </select>
+  </Field>
+)}
           <Field label="Department" className="sm:col-span-2">
             <select className={inputClass} value={v.dept} onChange={(e) => set("dept", e.target.value)}>
               {depts.map((d) => (

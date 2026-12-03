@@ -1,4 +1,5 @@
-﻿const express = require("express");
+require("dotenv").config();
+const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
@@ -28,6 +29,9 @@ const authMiddleware = require("./middleware/authMiddleware");
 const roleMiddleware = require("./middleware/roleMiddleware");
 const staff = [authMiddleware, roleMiddleware("Admin", "Manager")];
 const inventoryProductRoutes = require("./routes/inventoryProductRoutes"); // NEW
+const managerOperationsRoutes = require("./routes/managerOperationsRoutes");
+const managerTeamRoutes = require("./routes/managerTeamRoutes");
+const managerProgressRoutes = require("./routes/managerProgressRoutes");
 
 const headerRoutes = require("./routes/headerRoutes");
 const app = express();
@@ -103,6 +107,9 @@ app.use(
 );
 
 app.use("/api/operations", operationsRoutes);
+app.use("/api/manager/operations", managerOperationsRoutes);
+app.use("/api/manager/team", managerTeamRoutes);
+app.use("/api/manager/progress", managerProgressRoutes);
 app.use("/api/employees", employeeRoutes);
 app.use("/api/employee-profile", employeeProfileRoutes);
 app.use("/api/attendance", attendanceRoutes);

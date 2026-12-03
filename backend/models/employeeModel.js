@@ -56,6 +56,7 @@ const createEmployeeWithUser = async ({
   designation,
   department,
   password_hash,
+  role = "Employee",
 }) => {
   const client = await pool.connect();
 
@@ -76,13 +77,13 @@ const createEmployeeWithUser = async ({
       throw error;
     }
 
-    const userResult = await client.query(
-      `INSERT INTO public.users
-        (full_name, email, password_hash, role, department, is_active, must_change_password)
-       VALUES ($1, $2, $3, 'Employee', $4, TRUE, TRUE)
-       RETURNING id`,
-      [full_name, email, password_hash, department || null]
-    );
+   const userResult = await client.query(
+  `INSERT INTO public.users
+    (full_name, email, password_hash, role, department, is_active, must_change_password)
+   VALUES ($1, $2, $3, $4, $5, TRUE, TRUE)
+   RETURNING id`,
+  [full_name, email, password_hash, role, department || null]
+);
 
     const userId = userResult.rows[0].id;
 
