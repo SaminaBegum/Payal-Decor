@@ -148,45 +148,10 @@ const getMyAttendance = async (employeeId, limit = 30) => {
   return result.rows;
 };
 
-const createDailyProgress = async (employeeId, data) => {
-  const result = await pool.query(
-    `INSERT INTO public.employee_daily_progress
-      (employee_id, progress_date, work_summary, completed_work,
-       pending_work, blockers, hours_worked)
-     VALUES ($1, CURRENT_DATE, $2, $3, $4, $5, $6)
-     RETURNING *`,
-    [
-      employeeId,
-      data.work_summary,
-      data.completed_work || null,
-      data.pending_work || null,
-      data.blockers || null,
-      data.hours_worked ?? null,
-    ]
-  );
-
-  return result.rows[0];
-};
-
-const getMyDailyProgress = async (employeeId, limit = 30) => {
-  const result = await pool.query(
-    `SELECT *
-     FROM public.employee_daily_progress
-     WHERE employee_id = $1
-     ORDER BY progress_date DESC, created_at DESC
-     LIMIT $2`,
-    [employeeId, limit]
-  );
-
-  return result.rows;
-};
-
 module.exports = {
   findActiveEmployeeByUserId,
   getTodayAttendance,
   checkIn,
   checkOut,
   getMyAttendance,
-  createDailyProgress,
-  getMyDailyProgress,
 };
