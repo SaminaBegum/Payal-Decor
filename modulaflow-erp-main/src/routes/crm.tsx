@@ -20,6 +20,8 @@ import {
   Filter,
   Check,
   PhoneCall,
+  PhoneOff,
+  Smartphone,
   MessageSquare,
   ShieldCheck,
   Compass,
@@ -28,6 +30,7 @@ import {
   Send,
   Video,
 } from "lucide-react";
+import * as XLSX from "xlsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/erp/AppShell";
 import { INITIAL_CRM_RECORDS, type CRMLead } from "@/data/crm-data";
@@ -128,7 +131,6 @@ const emptyForm: Omit<CRMLead, "id"> = {
   source: "Meta",
   businessName: "",
   category: "Hostel",
-  genderType: "Boys & Girls",
   primaryPhone: "",
   secondaryEmail: "",
   website: "",
@@ -146,12 +148,35 @@ const emptyForm: Omit<CRMLead, "id"> = {
 const STATUS_OPTIONS = [
   "New",
   "Contacted",
+  "In Discussion",
   "Not Contacted",
   "Pending",
   "Quotation Sent",
   "Closed",
   "Cold",
 ];
+
+function getStatusBadgeClass(status: string): string {
+  switch (status) {
+    case "New":
+    case "Contacted":
+      return "bg-blue-50 text-blue-700 border-blue-200";
+    case "In Discussion":
+    case "Quotation Sent":
+      return "bg-indigo-50 text-indigo-700 border-indigo-200";
+    case "Not Contacted":
+    case "NotContacted":
+      return "bg-amber-50 text-amber-700 border-amber-200";
+    case "Pending":
+      return "bg-purple-50 text-purple-700 border-purple-200";
+    case "Closed":
+      return "bg-emerald-50 text-emerald-700 border-emerald-200";
+    case "Cold":
+      return "bg-rose-50 text-rose-700 border-rose-200";
+    default:
+      return "bg-gray-100 text-gray-700 border-gray-200";
+  }
+}
 
 const CATEGORY_OPTIONS = [
   "Boys hostel",
@@ -167,14 +192,6 @@ const CATEGORY_OPTIONS = [
   "Hostel / co-work",
   "Backpacker hostel",
   "Hostel",
-];
-
-const GENDER_OPTIONS = [
-  "Boys",
-  "Girls",
-  "Boys & Girls",
-  "Mixed",
-  "Not stated",
 ];
 
 const SOURCE_OPTIONS = [
@@ -198,13 +215,40 @@ function isGarbledText(str?: string): boolean {
   return false;
 }
 
+function isConnectedLead(lead: CRMLead): boolean {
+  const s = (lead.leadStatus || lead.status || "").trim().toLowerCase();
+  if (!s) return false;
+  if (
+    s.includes("not connect") ||
+    s.includes("not contact") ||
+    s === "new" ||
+    s === "cold" ||
+    s === "pending"
+  ) {
+    return false;
+  }
+  return (
+    s === "connected" ||
+    s === "contacted" ||
+    s === "in discussion" ||
+    s === "quotation sent" ||
+    s === "closed" ||
+    s === "converted" ||
+    s === "won" ||
+    s.includes("connect") ||
+    s.includes("contact") ||
+    s.includes("discussion")
+  );
+}
+
 function CRMPage() {
   const [leads, setLeads] = useState<CRMLead[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [localityFilter, setLocalityFilter] = useState("All");
-  const [genderFilter, setGenderFilter] = useState("All");
   const [sourceFilter, setSourceFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState<"All" | "Connected" | "Not Connected">("All");
+  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
 
   // Create / Edit Modal State
   const [showFormModal, setShowFormModal] = useState(false);
@@ -433,7 +477,6 @@ function CRMPage() {
           (item.primaryPhone || "").toLowerCase().includes(query) ||
           (item.secondaryEmail || "").toLowerCase().includes(query) ||
           (item.category || "").toLowerCase().includes(query) ||
-          (item.genderType || "").toLowerCase().includes(query) ||
           (item.address || "").toLowerCase().includes(query);
         if (!match) return false;
       }
@@ -443,77 +486,69 @@ function CRMPage() {
         return false;
       }
 
-      // Gender / Resident Type filter
-      if (genderFilter !== "All" && item.genderType !== genderFilter) {
-        return false;
-      }
-
       // Source filter
       if (sourceFilter !== "All" && item.source !== sourceFilter) {
         return false;
       }
 
+      // Connection Status filter (All, Connected, Not Connected)
+      if (statusFilter === "Connected" && !isConnectedLead(item)) {
+        return false;
+      }
+      if (statusFilter === "Not Connected" && isConnectedLead(item)) {
+        return false;
+      }
+
       return true;
     });
-  }, [leads, search, localityFilter, genderFilter, sourceFilter]);
+  }, [leads, search, localityFilter, sourceFilter, statusFilter]);
 
-  // Export to CSV
-  const handleExportCSV = () => {
+  // Export to Excel (.xlsx)
+  const handleExportExcel = () => {
     if (filteredLeads.length === 0) {
       alert("No records to export.");
       return;
     }
 
-    const headers = [
-      "Source",
-      "Business / Hostel Name",
-      "Category",
-      "Gender / Resident Type",
-      "Public Phone Number (Primary)",
-      "Public Email (Secondary)",
-      "Locality",
-      "Address",
-      "Website",
-      "Google Maps / Listing URL",
-      "Source / Verification Note",
-      "Lead Status",
-      "Requirements",
-      "Source URL",
-      "Status",
+    const rows = filteredLeads.map((item) => ({
+      "Source": item.source && item.source.toLowerCase().includes("whatsapp") ? "Meta" : (item.source || "Meta"),
+      "Business / Hostel Name": item.businessName || "",
+      "Category": item.category || "",
+      "Public Phone Number (Primary)": item.primaryPhone || "",
+      "Public Email (Secondary)": item.secondaryEmail || "",
+      "Locality": item.locality || "",
+      "Address": item.address || "",
+      "Website": item.website || "",
+      "Google Maps / Listing URL": item.mapsUrl || "",
+      "Source / Verification Note": item.sourceNote || "",
+      "Lead Status": item.leadStatus || item.status || "New",
+      "Requirements": item.requirements || "",
+      "Source URL": item.sourceUrl || "",
+      "Status": item.status || "New",
+    }));
+
+    const sheet = XLSX.utils.json_to_sheet(rows);
+    sheet["!cols"] = [
+      { wch: 14 }, // Source
+      { wch: 34 }, // Business / Hostel Name
+      { wch: 22 }, // Category
+      { wch: 22 }, // Primary Phone
+      { wch: 26 }, // Secondary Email
+      { wch: 18 }, // Locality
+      { wch: 38 }, // Address
+      { wch: 24 }, // Website
+      { wch: 32 }, // Maps URL
+      { wch: 30 }, // Verification Note
+      { wch: 16 }, // Lead Status
+      { wch: 36 }, // Requirements
+      { wch: 32 }, // Source URL
+      { wch: 14 }, // Status
     ];
 
-    const rows = filteredLeads.map((item) => [
-      `"${(item.source || "").replace(/"/g, '""')}"`,
-      `"${(item.businessName || "").replace(/"/g, '""')}"`,
-      `"${(item.category || "").replace(/"/g, '""')}"`,
-      `"${(item.genderType || "").replace(/"/g, '""')}"`,
-      `"${(item.primaryPhone || "").replace(/"/g, '""')}"`,
-      `"${(item.secondaryEmail || "").replace(/"/g, '""')}"`,
-      `"${(item.locality || "").replace(/"/g, '""')}"`,
-      `"${(item.address || "").replace(/"/g, '""')}"`,
-      `"${(item.website || "").replace(/"/g, '""')}"`,
-      `"${(item.mapsUrl || "").replace(/"/g, '""')}"`,
-      `"${(item.sourceNote || "").replace(/"/g, '""')}"`,
-      `"${(item.leadStatus || item.status || "New").replace(/"/g, '""')}"`,
-      `"${(item.requirements || "").replace(/"/g, '""')}"`,
-      `"${(item.sourceUrl || "").replace(/"/g, '""')}"`,
-      `"${(item.status || "New").replace(/"/g, '""')}"`,
-    ]);
-
-    const csvContent =
-      "data:text/csv;charset=utf-8," +
-      [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute(
-      "download",
-      `payal_decor_crm_leads_${new Date().toISOString().slice(0, 10)}.csv`
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, sheet, "CRM Leads");
+    const dateStr = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(book, `payal_decor_crm_leads_${dateStr}.xlsx`);
   };
 
   // Download Sample Template for Import
@@ -522,7 +557,6 @@ function CRMPage() {
       "Source",
       "Business / Hostel Name",
       "Category",
-      "Gender / Resident Type",
       "Public Phone Number",
       "Public Email",
       "Website",
@@ -537,7 +571,6 @@ function CRMPage() {
       "Justdial",
       "Sunrise Deluxe Hostel",
       "Boys hostel",
-      "Boys",
       "+91 98765 43210",
       "info@sunrisepune.com",
       "https://sunrisepune.com",
@@ -596,7 +629,6 @@ function CRMPage() {
     const sourceIdx = findIndex(["source", "directory"]);
     const nameIdx = findIndex(["business", "hostel", "name", "property"]);
     const catIdx = findIndex(["category", "type"]);
-    const genderIdx = findIndex(["gender", "resident"]);
     const phoneIdx = findIndex(["phone", "primary", "mobile", "contact"]);
     const emailIdx = findIndex(["email", "secondary"]);
     const webIdx = findIndex(["website", "web"]);
@@ -633,7 +665,6 @@ function CRMPage() {
         source: source || "Other",
         businessName: businessName.trim(),
         category: (catIdx >= 0 ? row[catIdx] : "") || "Hostel",
-        genderType: (genderIdx >= 0 ? row[genderIdx] : "") || "Boys & Girls",
         primaryPhone: (phoneIdx >= 0 ? row[phoneIdx] : "") || "",
         secondaryEmail: (emailIdx >= 0 ? row[emailIdx] : "") || "",
         website: (webIdx >= 0 ? row[webIdx] : "") || "",
@@ -729,7 +760,6 @@ function CRMPage() {
       source: lead.source || "Justdial",
       businessName: lead.businessName || "",
       category: lead.category || "",
-      genderType: lead.genderType || "Boys & Girls",
       primaryPhone: lead.primaryPhone || "",
       secondaryEmail: lead.secondaryEmail || "",
       website: lead.website || "",
@@ -744,6 +774,66 @@ function CRMPage() {
       notes: lead.notes || "",
     });
     setShowFormModal(true);
+  };
+
+  // Inline Status Dropdown Update (persists to local cache & PostgreSQL database)
+  const handleStatusChange = async (lead: CRMLead, newStatus: string) => {
+    setUpdatingStatusId(lead.id);
+
+    const optimisticLead: CRMLead = {
+      ...lead,
+      status: newStatus,
+      leadStatus: newStatus,
+    };
+    persistLeads(leads.map((l) => (l.id === lead.id ? optimisticLead : l)));
+    if (viewingLead?.id === lead.id) {
+      setViewingLead(optimisticLead);
+    }
+
+    try {
+      let res = await apiFetch(`/crm/leads/${encodeURIComponent(lead.id)}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus, leadStatus: newStatus }),
+      });
+
+      if (res.status === 404) {
+        res = await apiFetch(`/crm/leads/${encodeURIComponent(lead.id)}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...optimisticLead, id: lead.id }),
+        });
+      }
+
+      if (res.ok) {
+        const json = await res.json();
+        const serverUpdated = json.data || json.lead || optimisticLead;
+        persistLeads(leads.map((l) => (l.id === lead.id ? serverUpdated : l)));
+        if (viewingLead?.id === lead.id) {
+          setViewingLead(serverUpdated);
+        }
+        setDbStatus("connected");
+        setLastSyncTime(new Date().toLocaleTimeString());
+        setFeedbackMsg({
+          type: "success",
+          text: `Status for "${lead.businessName}" updated to "${newStatus}".`,
+        });
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        setFeedbackMsg({
+          type: "error",
+          text: `Updated locally, but database rejected status change: ${errData.message || res.statusText}`,
+        });
+      }
+    } catch {
+      setDbStatus("local");
+      setFeedbackMsg({
+        type: "success",
+        text: `Status for "${lead.businessName}" updated to "${newStatus}" (saved locally).`,
+      });
+    } finally {
+      setUpdatingStatusId(null);
+    }
   };
 
   // Save Lead Form (persists to local database & sends to backend database API)
@@ -890,16 +980,13 @@ function CRMPage() {
 
   // Summary Metrics
   const totalLeads = leads.length;
-  const boysCount = leads.filter((l) => l.genderType === "Boys").length;
-  const girlsCount = leads.filter((l) => l.genderType === "Girls").length;
-  const mixedCount = leads.filter(
-    (l) => l.genderType === "Boys & Girls" || l.genderType === "Mixed"
-  ).length;
+  const connectedCount = leads.filter(isConnectedLead).length;
+  const notConnectedCount = totalLeads - connectedCount;
   const hasPhoneCount = leads.filter((l) => l.primaryPhone && l.primaryPhone.trim().length > 0).length;
   const totalLocalities = localityList.length;
 
   const inputClass =
-    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs text-gray-900 outline-none placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
 
   return (
     <AppShell title="CRM">
@@ -931,21 +1018,21 @@ function CRMPage() {
               type="button"
               onClick={loadLeads}
               title="Reload CRM records"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 shadow-2xs hover:bg-gray-50 whitespace-nowrap transition-colors"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 shadow-2xs whitespace-nowrap"
             >
               <RefreshCw className="h-3.5 w-3.5 text-gray-500" />
               Refresh
             </button>
 
-            {/* 2. Export (CSV) */}
+            {/* 2. Export (Excel) */}
             <button
               type="button"
-              onClick={handleExportCSV}
+              onClick={handleExportExcel}
               disabled={filteredLeads.length === 0}
-              title="Export leads to CSV"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 shadow-2xs hover:bg-gray-50 disabled:opacity-50 whitespace-nowrap transition-colors"
+              title="Export leads to Excel spreadsheet (.xlsx)"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 shadow-2xs disabled:opacity-50 whitespace-nowrap"
             >
-              <Download className="h-3.5 w-3.5 text-gray-500" />
+              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
               Export
             </button>
 
@@ -959,47 +1046,17 @@ function CRMPage() {
                 setImportParsedCount(null);
               }}
               title="Import leads from CSV spreadsheet"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50/70 px-3 py-2 text-xs font-semibold text-blue-700 shadow-2xs hover:bg-blue-100 whitespace-nowrap transition-colors"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50/70 px-3 py-2 text-xs font-semibold text-blue-700 shadow-2xs whitespace-nowrap"
             >
               <Upload className="h-3.5 w-3.5 text-blue-600" />
               Import
             </button>
 
-            {/* 4. Sync Database */}
-            <button
-              type="button"
-              onClick={handleSyncWithDatabase}
-              title={`Database Status: ${dbStatus === "connected" ? "Connected (localhost:5000 / PostgreSQL)" : "Persistent Local DB Cache (Ready)"}`}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold shadow-2xs whitespace-nowrap transition-colors ${dbStatus === "connected"
-                ? "border-emerald-300 bg-emerald-50/80 text-emerald-800 hover:bg-emerald-100"
-                : dbStatus === "syncing"
-                  ? "border-amber-300 bg-amber-50 text-amber-800"
-                  : "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                }`}
-            >
-              <Database className="h-3.5 w-3.5 text-emerald-600" />
-              <span>
-                {dbStatus === "connected"
-                  ? "DB Synced"
-                  : dbStatus === "syncing"
-                    ? "Syncing DB..."
-                    : "Sync Database"}
-              </span>
-              <span
-                className={`h-2 w-2 rounded-full ${dbStatus === "connected"
-                  ? "bg-emerald-500 animate-pulse"
-                  : dbStatus === "syncing"
-                    ? "bg-amber-500 animate-spin"
-                    : "bg-slate-400"
-                  }`}
-              />
-            </button>
-
-            {/* 5. Add Lead / Business */}
+            {/* 4. Add Lead / Business */}
             <button
               type="button"
               onClick={handleOpenCreate}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-blue-700 active:scale-[0.98] whitespace-nowrap transition-all"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#794628] text-white px-3.5 py-2 text-xs font-semibold shadow-2xs whitespace-nowrap"
             >
               <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
               Add Business / Lead
@@ -1026,7 +1083,7 @@ function CRMPage() {
             <button
               type="button"
               onClick={() => setFeedbackMsg(null)}
-              className="rounded p-1 text-gray-400 hover:text-gray-700"
+              className="rounded p-1 text-gray-400"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1034,61 +1091,143 @@ function CRMPage() {
         )}
 
         {/* ============================================================ */}
-        {/* SUMMARY KPI METRIC OVERVIEW CARDS                            */}
+        {/* SUMMARY KPI METRIC OVERVIEW CARDS (5-TILES, NO HOVER ANIM)   */}
         {/* ============================================================ */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          <div className="rounded-xl border border-gray-200 bg-white p-3.5 shadow-2xs">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {/* 1. Total Lead */}
+          <div
+            onClick={() => setStatusFilter("All")}
+            className={`relative overflow-hidden rounded-2xl border p-4 cursor-pointer shadow-xs ${
+              statusFilter === "All"
+                ? "border-blue-500/70 bg-gradient-to-br from-white via-blue-50/30 to-indigo-50/40 ring-2 ring-blue-500/20"
+                : "border-gray-200 bg-white"
+            }`}
+          >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-gray-500">Total Leads</span>
-              <Building2 className="h-4 w-4 text-gray-400" />
+              <span className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                Total Lead
+              </span>
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                <Users className="h-4 w-4" />
+              </div>
             </div>
-            <p className="mt-1.5 text-2xl font-bold text-gray-900">{totalLeads}</p>
-            <p className="mt-0.5 text-[11px] text-gray-400">Verified properties in database</p>
+            <div className="mt-3 flex items-baseline gap-2">
+              <span className="text-2xl font-black tracking-tight text-gray-900">
+                {totalLeads}
+              </span>
+              <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 border border-blue-200/50">
+                100%
+              </span>
+            </div>
+            <p className="mt-1 text-[11px] font-medium text-gray-400">
+              Verified properties in database
+            </p>
           </div>
 
-          <div className="rounded-xl border border-blue-100 bg-white p-3.5 shadow-2xs">
+          {/* 2. Connected Lead */}
+          <div
+            onClick={() => setStatusFilter(statusFilter === "Connected" ? "All" : "Connected")}
+            className={`relative overflow-hidden rounded-2xl border p-4 cursor-pointer shadow-xs ${
+              statusFilter === "Connected"
+                ? "border-emerald-500/70 bg-gradient-to-br from-white via-emerald-50/30 to-teal-50/40 ring-2 ring-emerald-500/20"
+                : "border-gray-200 bg-white"
+            }`}
+          >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-blue-600">Boys Hostels</span>
-              <Users className="h-4 w-4 text-blue-500" />
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                Connected Lead
+              </span>
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                <PhoneCall className="h-4 w-4" />
+              </div>
             </div>
-            <p className="mt-1.5 text-2xl font-bold text-blue-900">{boysCount}</p>
-            <p className="mt-0.5 text-[11px] text-blue-600/70">Single occupancy / shared</p>
+            <div className="mt-3 flex items-baseline gap-2">
+              <span className="text-2xl font-black tracking-tight text-emerald-950">
+                {connectedCount}
+              </span>
+              <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200/50">
+                {totalLeads > 0 ? Math.round((connectedCount / totalLeads) * 100) : 0}%
+              </span>
+            </div>
+            <p className="mt-1 text-[11px] font-medium text-emerald-600/80">
+              In discussion & contacted
+            </p>
           </div>
 
-          <div className="rounded-xl border border-pink-100 bg-white p-3.5 shadow-2xs">
+          {/* 3. Not Connected */}
+          <div
+            onClick={() => setStatusFilter(statusFilter === "Not Connected" ? "All" : "Not Connected")}
+            className={`relative overflow-hidden rounded-2xl border p-4 cursor-pointer shadow-xs ${
+              statusFilter === "Not Connected"
+                ? "border-amber-500/70 bg-gradient-to-br from-white via-amber-50/30 to-orange-50/40 ring-2 ring-amber-500/20"
+                : "border-gray-200 bg-white"
+            }`}
+          >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-pink-600">Girls Hostels</span>
-              <Users className="h-4 w-4 text-pink-500" />
+              <span className="text-xs font-bold uppercase tracking-wider text-amber-700">
+                Not Connected
+              </span>
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                <PhoneOff className="h-4 w-4" />
+              </div>
             </div>
-            <p className="mt-1.5 text-2xl font-bold text-pink-900">{girlsCount}</p>
-            <p className="mt-0.5 text-[11px] text-pink-600/70">Ladies & student housing</p>
+            <div className="mt-3 flex items-baseline gap-2">
+              <span className="text-2xl font-black tracking-tight text-amber-950">
+                {notConnectedCount}
+              </span>
+              <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 border border-amber-200/50">
+                {totalLeads > 0 ? Math.round((notConnectedCount / totalLeads) * 100) : 0}%
+              </span>
+            </div>
+            <p className="mt-1 text-[11px] font-medium text-amber-600/80">
+              Pending initial outreach
+            </p>
           </div>
 
-          <div className="rounded-xl border border-purple-100 bg-white p-3.5 shadow-2xs">
+          {/* 4. Primary Phone */}
+          <div className="relative overflow-hidden rounded-2xl border border-gray-200 bg-white p-4 shadow-xs">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-purple-600">Co-Ed / Mixed</span>
-              <Users className="h-4 w-4 text-purple-500" />
+              <span className="text-xs font-bold uppercase tracking-wider text-sky-700">
+                Primary Phone
+              </span>
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+                <Smartphone className="h-4 w-4" />
+              </div>
             </div>
-            <p className="mt-1.5 text-2xl font-bold text-purple-900">{mixedCount}</p>
-            <p className="mt-0.5 text-[11px] text-purple-600/70">PGs & co-living spaces</p>
+            <div className="mt-3 flex items-baseline gap-2">
+              <span className="text-2xl font-black tracking-tight text-sky-950">
+                {hasPhoneCount}
+              </span>
+              <span className="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700 border border-sky-200/50">
+                {totalLeads > 0 ? Math.round((hasPhoneCount / totalLeads) * 100) : 0}%
+              </span>
+            </div>
+            <p className="mt-1 text-[11px] font-medium text-sky-600/80">
+              Direct call & WhatsApp ready
+            </p>
           </div>
 
-          <div className="rounded-xl border border-emerald-100 bg-white p-3.5 shadow-2xs">
+          {/* 5. Localities */}
+          <div className="relative overflow-hidden rounded-2xl border border-gray-200 bg-white p-4 shadow-xs">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-emerald-600">Primary Phone</span>
-              <PhoneCall className="h-4 w-4 text-emerald-500" />
+              <span className="text-xs font-bold uppercase tracking-wider text-purple-700">
+                Localities
+              </span>
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-50 text-purple-600">
+                <MapPin className="h-4 w-4" />
+              </div>
             </div>
-            <p className="mt-1.5 text-2xl font-bold text-emerald-900">{hasPhoneCount}</p>
-            <p className="mt-0.5 text-[11px] text-emerald-600/70">Direct call & WhatsApp ready</p>
-          </div>
-
-          <div className="rounded-xl border border-amber-100 bg-white p-3.5 shadow-2xs">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-amber-600">Localities</span>
-              <Compass className="h-4 w-4 text-amber-500" />
+            <div className="mt-3 flex items-baseline gap-2">
+              <span className="text-2xl font-black tracking-tight text-purple-950">
+                {totalLocalities}
+              </span>
+              <span className="inline-flex items-center rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-700 border border-purple-200/50">
+                Coverage
+              </span>
             </div>
-            <p className="mt-1.5 text-2xl font-bold text-amber-900">{totalLocalities}</p>
-            <p className="mt-0.5 text-[11px] text-amber-600/70">Across Pune educational hubs</p>
+            <p className="mt-1 text-[11px] font-medium text-purple-600/80">
+              Across Pune educational hubs
+            </p>
           </div>
         </div>
 
@@ -1097,25 +1236,65 @@ function CRMPage() {
         {/* ============================================================ */}
         <div className="rounded-xl border border-gray-200 bg-white p-3.5 shadow-2xs">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            {/* Search Input */}
-            <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by property name, locality, phone, source..."
-                className={`${inputClass} pl-9`}
-              />
-              {search && (
+            {/* Left: Search Input & Segment Pills */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 max-w-2xl">
+              {/* Search Input */}
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search by property name, locality, phone, source..."
+                  className={`${inputClass} pl-9`}
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    className="absolute right-2.5 top-2.5 text-gray-400"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {/* Segment Pills */}
+              <div className="flex items-center gap-1 rounded-lg bg-gray-100 p-0.5 border border-gray-200 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setSearch("")}
-                  className="absolute right-2.5 top-2.5 text-gray-400 hover:text-gray-600"
+                  onClick={() => setStatusFilter("All")}
+                  className={`rounded-md px-2.5 py-1 text-xs font-bold ${
+                    statusFilter === "All"
+                      ? "bg-white text-gray-900 shadow-2xs"
+                      : "text-gray-500"
+                  }`}
                 >
-                  <X className="h-3.5 w-3.5" />
+                  All ({totalLeads})
                 </button>
-              )}
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("Connected")}
+                  className={`rounded-md px-2.5 py-1 text-xs font-bold ${
+                    statusFilter === "Connected"
+                      ? "bg-white text-emerald-700 shadow-2xs"
+                      : "text-gray-500"
+                  }`}
+                >
+                  Connected ({connectedCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("Not Connected")}
+                  className={`rounded-md px-2.5 py-1 text-xs font-bold ${
+                    statusFilter === "Not Connected"
+                      ? "bg-white text-amber-700 shadow-2xs"
+                      : "text-gray-500"
+                  }`}
+                >
+                  Not Connected ({notConnectedCount})
+                </button>
+              </div>
             </div>
 
             {/* Filter Dropdowns */}
@@ -1137,22 +1316,6 @@ function CRMPage() {
                 </select>
               </div>
 
-              {/* Gender Filter */}
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-medium text-gray-500">Resident:</span>
-                <select
-                  value={genderFilter}
-                  onChange={(e) => setGenderFilter(e.target.value)}
-                  className="h-8 rounded-lg border border-gray-300 bg-white px-2.5 text-xs text-gray-700 outline-none focus:border-blue-500"
-                >
-                  <option value="All">All Types</option>
-                  <option value="Boys">Boys</option>
-                  <option value="Girls">Girls</option>
-                  <option value="Boys & Girls">Boys & Girls</option>
-                  <option value="Mixed">Mixed</option>
-                </select>
-              </div>
-
               {/* Source Filter */}
               <div className="flex items-center gap-1.5">
                 <span className="text-xs font-medium text-gray-500">Source:</span>
@@ -1171,16 +1334,16 @@ function CRMPage() {
               </div>
 
               {/* Reset Filters */}
-              {(search || localityFilter !== "All" || genderFilter !== "All" || sourceFilter !== "All") && (
+              {(search || localityFilter !== "All" || sourceFilter !== "All" || statusFilter !== "All") && (
                 <button
                   type="button"
                   onClick={() => {
                     setSearch("");
                     setLocalityFilter("All");
-                    setGenderFilter("All");
                     setSourceFilter("All");
+                    setStatusFilter("All");
                   }}
-                  className="rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors"
+                  className="rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs font-medium text-gray-600"
                 >
                   Clear Filters
                 </button>
@@ -1232,21 +1395,21 @@ function CRMPage() {
                 onClick={() => {
                   setSearch("");
                   setLocalityFilter("All");
-                  setGenderFilter("All");
                   setSourceFilter("All");
+                  setStatusFilter("All");
                 }}
-                className="mt-3 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                className="mt-3 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700"
               >
                 Clear Filters
               </button>
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1300px] text-left text-sm">
+              <table className="w-full min-w-[1550px] text-left text-sm">
                 <thead className="border-b border-gray-200 bg-gray-50/80 text-xs font-semibold text-gray-600 uppercase tracking-wider">
                   <tr>
                     {/* 1. SOURCE (BEFORE BUSINESS / HOSTEL NAME) */}
-                    <th scope="col" className="p-3.5 w-36">
+                    <th scope="col" className="p-3.5 min-w-[115px] w-32">
                       Source
                     </th>
                     {/* 2. BUSINESS / HOSTEL NAME */}
@@ -1254,46 +1417,42 @@ function CRMPage() {
                       Business / Hostel Name
                     </th>
                     {/* 3. CATEGORY */}
-                    <th scope="col" className="p-3.5 w-40">
+                    <th scope="col" className="p-3.5 min-w-[150px] w-40">
                       Category
                     </th>
-                    {/* 4. GENDER / RESIDENT TYPE */}
-                    <th scope="col" className="p-3.5 w-32">
-                      Gender / Type
-                    </th>
-                    {/* 5. PRIMARY CONTACT (PHONE NUMBER) */}
+                    {/* 4. PRIMARY CONTACT (PHONE NUMBER) */}
                     <th scope="col" className="p-3.5 min-w-[180px]">
                       Primary Contact (Phone)
                     </th>
-                    {/* 6. SECONDARY CONTACT (EMAIL) */}
+                    {/* 5. SECONDARY CONTACT (EMAIL) */}
                     <th scope="col" className="p-3.5 min-w-[210px]">
                       Secondary Contact (Email)
                     </th>
-                    {/* 7. LOCALITY */}
-                    <th scope="col" className="p-3.5 w-36">
+                    {/* 6. LOCALITY */}
+                    <th scope="col" className="p-3.5 min-w-[140px] w-36">
                       Locality
                     </th>
-                    {/* 8. ADDRESS */}
+                    {/* 7. ADDRESS */}
                     <th scope="col" className="p-3.5 min-w-[240px]">
                       Address
                     </th>
-                    {/* 9. VERIFICATION NOTE */}
-                    <th scope="col" className="p-3.5 min-w-[220px]">
+                    {/* 8. VERIFICATION NOTE */}
+                    <th scope="col" className="p-3.5 min-w-[200px]">
                       Verification Note
                     </th>
-                    {/* 10. LEAD STATUS */}
-                    <th scope="col" className="p-3.5 w-36 text-center">
+                    {/* 9. LEAD STATUS */}
+                    <th scope="col" className="p-3.5 min-w-[175px] text-center">
                       Lead Status
                     </th>
-                    {/* 11. REQUIREMENTS */}
+                    {/* 10. REQUIREMENTS */}
                     <th scope="col" className="p-3.5 min-w-[240px]">
                       Requirements
                     </th>
-                    {/* 12. LINKS */}
-                    <th scope="col" className="p-3.5 w-24 text-center">
+                    {/* 11. LINKS */}
+                    <th scope="col" className="p-3.5 min-w-[80px] w-20 text-center">
                       Links
                     </th>
-                    {/* 13. ACTIONS */}
+                    {/* 12. ACTIONS */}
                     <th scope="col" className="p-3.5 w-40 text-center">
                       Actions
                     </th>
@@ -1303,14 +1462,13 @@ function CRMPage() {
                   {filteredLeads.map((lead) => {
                     const rawPhone = lead.primaryPhone || "";
                     const cleanPhone = cleanPhoneForLink(rawPhone);
-                    const isBoys = lead.genderType === "Boys";
-                    const isGirls = lead.genderType === "Girls";
+                    const currentStatus = lead.leadStatus || lead.status || "New";
+                    const statusOptions = STATUS_OPTIONS.includes(currentStatus)
+                      ? STATUS_OPTIONS
+                      : [currentStatus, ...STATUS_OPTIONS];
 
                     return (
-                      <tr
-                        key={lead.id}
-                        className="transition-colors hover:bg-blue-50/30"
-                      >
+                      <tr key={lead.id}>
                         {/* 1. SOURCE (BEFORE BUSINESS / HOSTEL NAME) */}
                         <td className="p-3.5 align-top">
                           <span className="inline-flex items-center gap-1.5 rounded-md bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 border border-blue-200 shadow-2xs">
@@ -1324,7 +1482,8 @@ function CRMPage() {
                           <button
                             type="button"
                             onClick={() => setViewingLead(lead)}
-                            className="font-bold text-gray-900 hover:text-blue-600 text-left cursor-pointer transition-colors"
+                            className="font-bold text-gray-900 text-left cursor-pointer"
+                            title={lead.businessName}
                           >
                             {lead.businessName}
                           </button>
@@ -1335,21 +1494,7 @@ function CRMPage() {
                           {lead.category}
                         </td>
 
-                        {/* 4. GENDER / RESIDENT TYPE */}
-                        <td className="p-3.5 align-top">
-                          <span
-                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${isBoys
-                              ? "bg-blue-50 text-blue-700 border border-blue-200"
-                              : isGirls
-                                ? "bg-pink-50 text-pink-700 border border-pink-200"
-                                : "bg-purple-50 text-purple-700 border border-purple-200"
-                              }`}
-                          >
-                            {lead.genderType}
-                          </span>
-                        </td>
-
-                        {/* 5. PRIMARY CONTACT (PHONE NUMBER) */}
+                        {/* 4. PRIMARY CONTACT (PHONE NUMBER) */}
                         <td className="p-3.5 align-top">
                           {rawPhone ? (
                             <div className="flex flex-col gap-1">
@@ -1360,7 +1505,7 @@ function CRMPage() {
                                 <a
                                   href={`tel:${cleanPhone}`}
                                   title="Call primary phone"
-                                  className="inline-flex items-center gap-1 rounded bg-green-50 px-2 py-0.5 text-[11px] font-semibold text-green-700 hover:bg-green-100 border border-green-200 transition-colors"
+                                  className="inline-flex items-center gap-1 rounded bg-green-50 px-2 py-0.5 text-[11px] font-semibold text-green-700 border border-green-200"
                                 >
                                   <Phone className="h-3 w-3" />
                                   Call
@@ -1370,7 +1515,7 @@ function CRMPage() {
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   title="Chat on WhatsApp with autofilled introduction"
-                                  className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition-colors"
+                                  className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200"
                                 >
                                   <MessageSquare className="h-3 w-3" />
                                   WhatsApp
@@ -1384,7 +1529,7 @@ function CRMPage() {
                           )}
                         </td>
 
-                        {/* 6. SECONDARY CONTACT (EMAIL) */}
+                        {/* 5. SECONDARY CONTACT (EMAIL) */}
                         <td className="p-3.5 align-top">
                           {lead.secondaryEmail ? (
                             <div className="flex flex-col gap-1.5">
@@ -1394,9 +1539,9 @@ function CRMPage() {
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 title="Click to redirect to Gmail & autofill Payal Decor proposal"
-                                className="group inline-flex items-center gap-1.5 font-semibold text-xs text-blue-700 hover:text-blue-900 transition-colors"
+                                className="inline-flex items-center gap-1.5 font-semibold text-xs text-blue-700"
                               >
-                                <Mail className="h-3.5 w-3.5 text-blue-600 shrink-0 group-hover:scale-110 transition-transform" />
+                                <Mail className="h-3.5 w-3.5 text-blue-600 shrink-0" />
                                 <span className="truncate max-w-[160px] underline decoration-blue-300 underline-offset-2">
                                   {lead.secondaryEmail}
                                 </span>
@@ -1409,7 +1554,7 @@ function CRMPage() {
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   title="Redirect to Gmail with pre-filled proposal for this property"
-                                  className="inline-flex items-center gap-1 rounded-md bg-gradient-to-r from-rose-50 to-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700 hover:from-rose-100 hover:to-red-100 border border-red-200 shadow-2xs transition-all active:scale-95"
+                                  className="inline-flex items-center gap-1 rounded-md bg-gradient-to-r from-rose-50 to-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700 border border-red-200 shadow-2xs"
                                 >
                                   <span className="h-1.5 w-1.5 rounded-full bg-red-600" />
                                   <span>Gmail</span>
@@ -1420,7 +1565,7 @@ function CRMPage() {
                                   type="button"
                                   onClick={() => handleCopyEmail(lead.secondaryEmail)}
                                   title="Copy email to clipboard"
-                                  className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-200 border border-slate-200 transition-colors"
+                                  className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 border border-slate-200"
                                 >
                                   {copiedEmail === lead.secondaryEmail ? (
                                     <>
@@ -1441,7 +1586,7 @@ function CRMPage() {
                           )}
                         </td>
 
-                        {/* 7. LOCALITY */}
+                        {/* 6. LOCALITY */}
                         <td className="p-3.5 align-top">
                           <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-800">
                             <MapPin className="h-3.5 w-3.5 text-gray-400 shrink-0" />
@@ -1449,43 +1594,38 @@ function CRMPage() {
                           </span>
                         </td>
 
-                        {/* 8. ADDRESS */}
+                        {/* 7. ADDRESS */}
                         <td className="p-3.5 align-top text-xs text-gray-600 leading-relaxed max-w-sm">
                           {lead.address || <span className="text-gray-400 italic">Pune</span>}
                         </td>
 
-                        {/* 9. VERIFICATION NOTE */}
+                        {/* 8. VERIFICATION NOTE */}
                         <td className="p-3.5 align-top text-xs text-gray-700">
                           <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-2.5 py-1 text-slate-800 border border-slate-200 text-xs font-medium leading-relaxed">
                             {lead.sourceNote || "—"}
                           </span>
                         </td>
 
-                        {/* 10. LEAD STATUS */}
-                        <td className="p-3.5 align-top text-center">
-                          <span
-                            className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold border shadow-2xs ${(lead.leadStatus || lead.status) === "New"
-                              ? "bg-blue-50 text-blue-700 border-blue-200"
-                              : (lead.leadStatus || lead.status) === "Contacted"
-                                ? "bg-blue-50 text-blue-700 border-blue-200"
-                                : (lead.leadStatus || lead.status) === "NotContacted"
-                                  ? "bg-amber-50 text-amber-700 border-amber-200"
-                                  : (lead.leadStatus || lead.status) === "Pending"
-                                    ? "bg-purple-50 text-purple-700 border-purple-200"
-                                    : (lead.leadStatus || lead.status) === "Quotation Sent"
-                                      ? "bg-indigo-50 text-indigo-700 border-indigo-200"
-                                      : (lead.leadStatus || lead.status) === "Closed"
-                                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                        : (lead.leadStatus || lead.status) === "Cold"
-                                          ? "bg-rose-50 text-rose-700 border-rose-200"
-                                          : "bg-gray-100 text-gray-700 border-gray-200"
-                              }`}
+                        {/* 9. LEAD STATUS (INLINE DROPDOWN - STATUS ONLY) */}
+                        <td className="p-3.5 align-top text-center min-w-[175px]">
+                          <select
+                            aria-label={`Change lead status for ${lead.businessName}`}
+                            value={currentStatus}
+                            disabled={updatingStatusId === lead.id}
+                            onChange={(e) => void handleStatusChange(lead, e.target.value)}
+                            className={`min-w-[150px] whitespace-nowrap cursor-pointer rounded-full border px-3 py-1.5 text-xs font-bold shadow-2xs outline-none focus:ring-2 focus:ring-blue-200 disabled:opacity-60 ${getStatusBadgeClass(
+                              currentStatus
+                            )}`}
                           >
-                            {lead.leadStatus || lead.status || "New"}
-                          </span>
+                            {statusOptions.map((st) => (
+                              <option key={st} value={st} className="bg-white text-gray-900 font-medium">
+                                {st}
+                              </option>
+                            ))}
+                          </select>
                         </td>
 
-                        {/* 11. REQUIREMENTS */}
+                        {/* 10. REQUIREMENTS */}
                         <td className="p-3.5 align-top text-xs text-gray-700 max-w-xs">
                           {lead.requirements ? (
                             <span
@@ -1499,7 +1639,7 @@ function CRMPage() {
                           )}
                         </td>
 
-                        {/* 12. LINKS */}
+                        {/* 11. LINKS */}
                         <td className="p-3.5 align-top text-center">
                           {lead.sourceUrl ? (
                             <a
@@ -1507,7 +1647,7 @@ function CRMPage() {
                               target="_blank"
                               rel="noopener noreferrer"
                               title="Open original listing URL"
-                              className="inline-flex items-center justify-center rounded p-1 text-blue-600 hover:bg-blue-50 transition-colors"
+                              className="inline-flex items-center justify-center rounded p-1 text-blue-600"
                             >
                               <ExternalLink className="h-4 w-4" />
                             </a>
@@ -1516,7 +1656,7 @@ function CRMPage() {
                           )}
                         </td>
 
-                        {/* 10. ACTIONS */}
+                        {/* 12. ACTIONS */}
                         <td className="p-3.5 align-top text-center">
                           <div className="flex items-center justify-center gap-1">
 
@@ -1544,7 +1684,7 @@ function CRMPage() {
                               type="button"
                               onClick={() => setViewingLead(lead)}
                               title="View full lead details"
-                              className="rounded p-1 text-gray-600 hover:bg-gray-100 transition-colors"
+                              className="rounded p-1 text-gray-600"
                             >
                               <Eye className="h-4 w-4" />
                             </button>
@@ -1552,7 +1692,7 @@ function CRMPage() {
                               type="button"
                               onClick={() => handleOpenEdit(lead)}
                               title="Edit lead"
-                              className="rounded p-1 text-blue-600 hover:bg-blue-50 transition-colors"
+                              className="rounded p-1 text-blue-600"
                             >
                               <Pencil className="h-4 w-4" />
                             </button>
@@ -1560,7 +1700,7 @@ function CRMPage() {
                               type="button"
                               onClick={() => handleDeleteLead(lead)}
                               title="Delete lead"
-                              className="rounded p-1 text-red-600 hover:bg-red-50 transition-colors"
+                              className="rounded p-1 text-red-600"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -1580,7 +1720,7 @@ function CRMPage() {
         {/* ============================================================ */}
         {showImportModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 p-4 backdrop-blur-xs overflow-y-auto">
-            <div className="relative w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95">
+            <div className="relative w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between border-b pb-4">
                 <div className="flex items-center gap-2">
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-100 text-blue-700">
@@ -1599,7 +1739,7 @@ function CRMPage() {
                   type="button"
                   aria-label="Close modal"
                   onClick={() => setShowImportModal(false)}
-                  className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                  className="rounded-lg p-1.5 text-gray-400"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -1610,13 +1750,13 @@ function CRMPage() {
                   <div className="flex items-center gap-2 text-xs text-blue-900">
                     <FileSpreadsheet className="h-4 w-4 text-blue-600 shrink-0" />
                     <span>
-                      Columns: <strong>Source, Business / Hostel Name, Category, Gender / Resident Type, Public Phone Number, Public Email, Website, Address, Locality...</strong>
+                      Columns: <strong>Source, Business / Hostel Name, Category, Public Phone Number, Public Email, Website, Address, Locality...</strong>
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={handleDownloadTemplate}
-                    className="inline-flex items-center gap-1 shrink-0 rounded bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-blue-700 shadow-2xs"
+                    className="inline-flex items-center gap-1 shrink-0 rounded bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white shadow-2xs"
                   >
                     <Download className="h-3 w-3" />
                     Template
@@ -1632,7 +1772,7 @@ function CRMPage() {
                     type="file"
                     accept=".csv,text/csv"
                     onChange={handleFileUpload}
-                    className="block w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer border border-gray-300 rounded-lg p-1"
+                    className="block w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 cursor-pointer border border-gray-300 rounded-lg p-1"
                   />
                 </div>
 
@@ -1649,7 +1789,7 @@ function CRMPage() {
                       setImportParsedCount(parsed.length);
                       setImportError(null);
                     }}
-                    placeholder={`"Source","Business / Hostel Name","Category","Gender / Resident Type","Public Phone Number","Public Email","Address","Locality"\n"Justdial","Sunrise PG","PG accommodation","Boys","0987654321","","FC Road","Shivajinagar"`}
+                    placeholder={`"Source","Business / Hostel Name","Category","Public Phone Number","Public Email","Address","Locality"\n"Justdial","Sunrise PG","PG accommodation","0987654321","","FC Road","Shivajinagar"`}
                     className={`${inputClass} font-mono text-xs`}
                   />
                   {importParsedCount !== null && (
@@ -1672,8 +1812,9 @@ function CRMPage() {
                   </label>
                   <div className="grid grid-cols-2 gap-3">
                     <label
-                      className={`flex items-start gap-2 rounded-lg border p-3 cursor-pointer transition-colors ${importMode === "append" ? "border-blue-500 bg-blue-50/50" : "border-gray-200"
-                        }`}
+                      className={`flex items-start gap-2 rounded-lg border p-3 cursor-pointer ${
+                        importMode === "append" ? "border-blue-500 bg-blue-50/50" : "border-gray-200"
+                      }`}
                     >
                       <input
                         type="radio"
@@ -1689,8 +1830,9 @@ function CRMPage() {
                     </label>
 
                     <label
-                      className={`flex items-start gap-2 rounded-lg border p-3 cursor-pointer transition-colors ${importMode === "replace" ? "border-amber-500 bg-amber-50/50" : "border-gray-200"
-                        }`}
+                      className={`flex items-start gap-2 rounded-lg border p-3 cursor-pointer ${
+                        importMode === "replace" ? "border-amber-500 bg-amber-50/50" : "border-gray-200"
+                      }`}
                     >
                       <input
                         type="radio"
@@ -1711,14 +1853,14 @@ function CRMPage() {
                   <button
                     type="button"
                     onClick={() => setShowImportModal(false)}
-                    className="rounded-lg border border-gray-300 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                    className="rounded-lg border border-gray-300 px-4 py-2 text-xs font-medium text-gray-700"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
                     onClick={handleExecuteImport}
-                    className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-700"
+                    className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-xs"
                   >
                     <Upload className="h-4 w-4" />
                     Confirm Import
@@ -1734,7 +1876,7 @@ function CRMPage() {
         {/* ============================================================ */}
         {showFormModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 p-4 backdrop-blur-xs overflow-y-auto">
-            <div className="relative w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95">
+            <div className="relative w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between border-b pb-4">
                 <div className="flex items-center gap-2">
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
@@ -1753,7 +1895,7 @@ function CRMPage() {
                   type="button"
                   aria-label="Close modal"
                   onClick={() => setShowFormModal(false)}
-                  className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                  className="rounded-lg p-1.5 text-gray-400"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -1794,7 +1936,7 @@ function CRMPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 mb-1">
                       Category
@@ -1812,23 +1954,6 @@ function CRMPage() {
                         <option key={c} value={c} />
                       ))}
                     </datalist>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">
-                      Gender / Resident Type
-                    </label>
-                    <select
-                      value={form.genderType}
-                      onChange={(e) => setForm((p) => ({ ...p, genderType: e.target.value }))}
-                      className={inputClass}
-                    >
-                      {GENDER_OPTIONS.map((g) => (
-                        <option key={g} value={g}>
-                          {g}
-                        </option>
-                      ))}
-                    </select>
                   </div>
 
                   <div>
@@ -1952,14 +2077,14 @@ function CRMPage() {
                   <button
                     type="button"
                     onClick={() => setShowFormModal(false)}
-                    className="rounded-lg border border-gray-300 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                    className="rounded-lg border border-gray-300 px-4 py-2 text-xs font-medium text-gray-700"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={saving}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-xs disabled:opacity-60"
                   >
                     <Check className="h-4 w-4" />
                     {saving ? "Saving..." : editingId ? "Update Lead" : "Save Lead"}
@@ -1975,7 +2100,7 @@ function CRMPage() {
         {/* ============================================================ */}
         {viewingLead && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 p-4 backdrop-blur-xs">
-            <div className="relative w-full max-w-xl rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto animate-in fade-in">
+            <div className="relative w-full max-w-xl rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between border-b pb-3">
                 <div className="flex items-center gap-2">
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
@@ -1994,14 +2119,14 @@ function CRMPage() {
                   type="button"
                   aria-label="Close modal"
                   onClick={() => setViewingLead(null)}
-                  className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                  className="rounded-lg p-1.5 text-gray-400"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
 
               <div className="mt-4 space-y-3.5 text-xs">
-                {/* Source & Resident Type */}
+                {/* Source & Category */}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-lg border border-gray-200 bg-gray-50/60 p-3">
                     <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
@@ -2013,9 +2138,9 @@ function CRMPage() {
                   </div>
                   <div className="rounded-lg border border-gray-200 bg-gray-50/60 p-3">
                     <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
-                      Resident Type
+                      Category
                     </span>
-                    <p className="mt-1 font-bold text-gray-900">{viewingLead.genderType}</p>
+                    <p className="mt-1 font-bold text-gray-900">{viewingLead.category || "Hostel"}</p>
                   </div>
                 </div>
 
@@ -2034,7 +2159,7 @@ function CRMPage() {
                         <>
                           <a
                             href={`tel:${cleanPhoneForLink(viewingLead.primaryPhone)}`}
-                            className="rounded bg-emerald-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                            className="rounded bg-emerald-600 px-2 py-0.5 text-[11px] font-semibold text-white"
                           >
                             Call Now
                           </a>
@@ -2042,7 +2167,7 @@ function CRMPage() {
                             href={getWhatsAppUrl(viewingLead.primaryPhone, viewingLead.businessName)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="rounded bg-green-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-green-700"
+                            className="rounded bg-green-600 px-2 py-0.5 text-[11px] font-semibold text-white"
                           >
                             WhatsApp
                           </a>
@@ -2063,7 +2188,7 @@ function CRMPage() {
                             href={getGmailComposeUrl(viewingLead)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="font-mono font-bold text-sm text-blue-800 hover:underline"
+                            className="font-mono font-bold text-sm text-blue-800"
                           >
                             {viewingLead.secondaryEmail}
                           </a>
@@ -2072,7 +2197,7 @@ function CRMPage() {
                             target="_blank"
                             rel="noopener noreferrer"
                             title="Open Gmail and autofill proposal"
-                            className="inline-flex items-center gap-1.5 rounded-md bg-gradient-to-r from-red-600 to-rose-600 px-3 py-1 text-xs font-bold text-white shadow-2xs hover:from-red-700 hover:to-rose-700 transition-all"
+                            className="inline-flex items-center gap-1.5 rounded-md bg-gradient-to-r from-red-600 to-rose-600 px-3 py-1 text-xs font-bold text-white shadow-2xs"
                           >
                             <Mail className="h-3.5 w-3.5" />
                             <span>Compose in Gmail (Autofill)</span>
@@ -2081,7 +2206,7 @@ function CRMPage() {
                           <button
                             type="button"
                             onClick={() => handleCopyEmail(viewingLead.secondaryEmail)}
-                            className="rounded bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200 border border-slate-300 transition-colors"
+                            className="rounded bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700 border border-slate-300"
                           >
                             {copiedEmail === viewingLead.secondaryEmail ? (
                               <span className="text-emerald-700 font-bold flex items-center gap-1">
@@ -2134,7 +2259,7 @@ function CRMPage() {
                         href={viewingLead.sourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-blue-700 font-semibold hover:underline"
+                        className="inline-flex items-center gap-1 text-blue-700 font-semibold"
                       >
                         <ExternalLink className="h-3 w-3" />
                         Open Directory Listing
@@ -2149,24 +2274,24 @@ function CRMPage() {
                     <span className="text-[11px] font-semibold text-purple-900 uppercase tracking-wider">
                       Lead Status
                     </span>
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold border shadow-2xs ${(viewingLead.leadStatus || viewingLead.status) === "New"
-                        ? "bg-blue-50 text-blue-700 border-blue-200"
-                        : (viewingLead.leadStatus || viewingLead.status) === "Contacted"
-                          ? "bg-amber-50 text-amber-700 border-amber-200"
-                          : (viewingLead.leadStatus || viewingLead.status) === "Not Contacted"
-                            ? "bg-amber-50 text-amber-700 border-amber-200"
-                            : (viewingLead.leadStatus || viewingLead.status) === "Pending"
-                              ? "bg-purple-50 text-purple-700 border-purple-200"
-                              : (viewingLead.leadStatus || viewingLead.status) === "Quotation Sent"
-                                ? "bg-indigo-50 text-indigo-700 border-indigo-200"
-                                : (viewingLead.leadStatus || viewingLead.status) === "Closed"
-                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                  : "bg-gray-100 text-gray-700 border-gray-200"
-                        }`}
+                    <select
+                      aria-label={`Change lead status for ${viewingLead.businessName}`}
+                      value={viewingLead.leadStatus || viewingLead.status || "New"}
+                      disabled={updatingStatusId === viewingLead.id}
+                      onChange={(e) => void handleStatusChange(viewingLead, e.target.value)}
+                      className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-xs font-bold shadow-2xs outline-none ${getStatusBadgeClass(
+                        viewingLead.leadStatus || viewingLead.status || "New"
+                      )}`}
                     >
-                      {viewingLead.leadStatus || viewingLead.status || "New"}
-                    </span>
+                      {(STATUS_OPTIONS.includes(viewingLead.leadStatus || viewingLead.status || "New")
+                        ? STATUS_OPTIONS
+                        : [viewingLead.leadStatus || viewingLead.status || "New", ...STATUS_OPTIONS]
+                      ).map((st) => (
+                        <option key={st} value={st} className="bg-white text-gray-900 font-medium">
+                          {st}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>
@@ -2190,7 +2315,7 @@ function CRMPage() {
                     setViewingLead(null);
                     handleOpenEdit(lead);
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                  className="inline-flex items-center gap-1 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                   Edit
@@ -2198,7 +2323,7 @@ function CRMPage() {
                 <button
                   type="button"
                   onClick={() => setViewingLead(null)}
-                  className="rounded-lg bg-gray-900 px-4 py-1.5 text-xs font-semibold text-white hover:bg-gray-800"
+                  className="rounded-lg bg-gray-900 px-4 py-1.5 text-xs font-semibold text-white"
                 >
                   Close
                 </button>

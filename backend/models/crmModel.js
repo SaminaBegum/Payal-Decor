@@ -8,7 +8,6 @@ const getAllLeads = async (filters = {}) => {
   const {
     search,
     locality,
-    genderType,
     source,
     status,
     limit,
@@ -28,7 +27,6 @@ const getAllLeads = async (filters = {}) => {
       LOWER("source") LIKE $${idx} OR
       LOWER("locality") LIKE $${idx} OR
       LOWER("category") LIKE $${idx} OR
-      LOWER("genderType") LIKE $${idx} OR
       LOWER("address") LIKE $${idx} OR
       LOWER("primaryPhone") LIKE $${idx} OR
       LOWER("secondaryEmail") LIKE $${idx} OR
@@ -39,11 +37,6 @@ const getAllLeads = async (filters = {}) => {
   if (locality && locality !== "All") {
     params.push(locality.trim());
     conditions.push(`"locality" = $${params.length}`);
-  }
-
-  if (genderType && genderType !== "All") {
-    params.push(genderType.trim());
-    conditions.push(`"genderType" = $${params.length}`);
   }
 
   if (source && source !== "All") {
@@ -64,7 +57,6 @@ const getAllLeads = async (filters = {}) => {
     "source",
     "businessName",
     "category",
-    "genderType",
     "primaryPhone",
     "locality",
     "status",
@@ -92,7 +84,6 @@ const getAllLeads = async (filters = {}) => {
       source,
       "businessName",
       category,
-      "genderType",
       "primaryPhone",
       "secondaryEmail",
       website,
@@ -128,7 +119,6 @@ const getLeadById = async (id) => {
       source,
       "businessName",
       category,
-      "genderType",
       "primaryPhone",
       "secondaryEmail",
       website,
@@ -163,7 +153,6 @@ const findLeadByBusinessName = async (businessName) => {
       source,
       "businessName",
       category,
-      "genderType",
       "primaryPhone",
       "secondaryEmail",
       website,
@@ -196,7 +185,6 @@ const createLead = async (leadData) => {
     source = "Meta",
     businessName = null,
     category = null,
-    genderType = null,
     primaryPhone = null,
     secondaryEmail = null,
     website = null,
@@ -220,7 +208,6 @@ const createLead = async (leadData) => {
       source,
       "businessName",
       category,
-      "genderType",
       "primaryPhone",
       "secondaryEmail",
       website,
@@ -237,13 +224,12 @@ const createLead = async (leadData) => {
       "createdAt",
       "updatedAt"
     )
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
     RETURNING
       id,
       source,
       "businessName",
       category,
-      "genderType",
       "primaryPhone",
       "secondaryEmail",
       website,
@@ -266,7 +252,6 @@ const createLead = async (leadData) => {
     source || "Meta",
     businessName ? businessName.trim() : null,
     category ? category.trim() : null,
-    genderType ? genderType.trim() : null,
     primaryPhone ? primaryPhone.trim() : null,
     secondaryEmail ? secondaryEmail.trim() : null,
     website ? website.trim() : null,
@@ -290,13 +275,11 @@ const createLead = async (leadData) => {
  * Update an existing lead in crm table (with automatic upsert fallback)
  */
 const updateLead = async (id, leadData) => {
-  // Check if lead exists by ID first
   let existing = await getLeadById(id);
   if (!existing && leadData.businessName) {
     existing = await findLeadByBusinessName(leadData.businessName);
   }
 
-  
   if (!existing) {
     return await createLead({ ...leadData, id: id || `crm-${Date.now()}` });
   }
@@ -304,7 +287,6 @@ const updateLead = async (id, leadData) => {
   const updatedSource = leadData.source !== undefined ? leadData.source : existing.source;
   const updatedBusinessName = leadData.businessName !== undefined ? leadData.businessName : existing.businessName;
   const updatedCategory = leadData.category !== undefined ? leadData.category : existing.category;
-  const updatedGenderType = leadData.genderType !== undefined ? leadData.genderType : existing.genderType;
   const updatedPrimaryPhone = leadData.primaryPhone !== undefined ? leadData.primaryPhone : existing.primaryPhone;
   const updatedSecondaryEmail = leadData.secondaryEmail !== undefined ? leadData.secondaryEmail : existing.secondaryEmail;
   const updatedWebsite = leadData.website !== undefined ? leadData.website : existing.website;
@@ -325,28 +307,26 @@ const updateLead = async (id, leadData) => {
       source = $1,
       "businessName" = $2,
       category = $3,
-      "genderType" = $4,
-      "primaryPhone" = $5,
-      "secondaryEmail" = $6,
-      website = $7,
-      address = $8,
-      locality = $9,
-      "mapsUrl" = $10,
-      "sourceNote" = $11,
-      "sourceUrl" = $12,
-      status = $13,
-      "leadStatus" = $14,
-      requirements = $15,
-      notes = $16,
-      "lastEmailedAt" = $17,
+      "primaryPhone" = $4,
+      "secondaryEmail" = $5,
+      website = $6,
+      address = $7,
+      locality = $8,
+      "mapsUrl" = $9,
+      "sourceNote" = $10,
+      "sourceUrl" = $11,
+      status = $12,
+      "leadStatus" = $13,
+      requirements = $14,
+      notes = $15,
+      "lastEmailedAt" = $16,
       "updatedAt" = CURRENT_TIMESTAMP
-    WHERE id = $18
+    WHERE id = $17
     RETURNING
       id,
       source,
       "businessName",
       category,
-      "genderType",
       "primaryPhone",
       "secondaryEmail",
       website,
@@ -368,7 +348,6 @@ const updateLead = async (id, leadData) => {
     updatedSource,
     updatedBusinessName ? updatedBusinessName.trim() : null,
     updatedCategory ? updatedCategory.trim() : null,
-    updatedGenderType ? updatedGenderType.trim() : null,
     updatedPrimaryPhone ? updatedPrimaryPhone.trim() : null,
     updatedSecondaryEmail ? updatedSecondaryEmail.trim() : null,
     updatedWebsite ? updatedWebsite.trim() : null,
@@ -390,10 +369,47 @@ const updateLead = async (id, leadData) => {
 };
 
 /**
+ * Update only the lead status in crm table
+ */
+const updateLeadStatus = async (id, statusValue) => {
+  const cleanStatus = String(statusValue || "New").trim() || "New";
+  const query = `
+    UPDATE public.crm
+    SET
+      status = $1,
+      "leadStatus" = $2,
+      "updatedAt" = CURRENT_TIMESTAMP
+    WHERE id = $3
+    RETURNING
+      id,
+      source,
+      "businessName",
+      category,
+      "primaryPhone",
+      "secondaryEmail",
+      website,
+      address,
+      locality,
+      "mapsUrl",
+      "sourceNote",
+      "sourceUrl",
+      status,
+      "leadStatus",
+      requirements,
+      notes,
+      "lastEmailedAt",
+      "createdAt",
+      "updatedAt"
+  `;
+
+  const result = await pool.query(query, [cleanStatus, cleanStatus, id]);
+  return result.rows[0] || null;
+};
+
+/**
  * Delete a lead from crm table
  */
 const deleteLead = async (id) => {
-  // First try direct id match
   let query = `
     DELETE FROM public.crm
     WHERE id = $1
@@ -402,7 +418,6 @@ const deleteLead = async (id) => {
   let result = await pool.query(query, [id]);
 
   if (result.rows.length === 0) {
-    // Fallback: check if id matches a trimmed businessName
     query = `
       DELETE FROM public.crm
       WHERE LOWER(TRIM("businessName")) = LOWER(TRIM($1))
@@ -440,12 +455,10 @@ const syncLeads = async (leadsArray = []) => {
     const source = lead.source || "Meta";
     const businessName = lead.businessName ? lead.businessName.trim() : null;
 
-    // Reject corrupted or binary-garbled entries
     if (isCorruptedString(businessName)) {
       continue;
     }
     const category = lead.category ? lead.category.trim() : null;
-    const genderType = lead.genderType ? lead.genderType.trim() : null;
     const primaryPhone = lead.primaryPhone ? lead.primaryPhone.trim() : null;
     const secondaryEmail = lead.secondaryEmail ? lead.secondaryEmail.trim() : null;
     const website = lead.website ? lead.website.trim() : null;
@@ -466,7 +479,6 @@ const syncLeads = async (leadsArray = []) => {
         source,
         "businessName",
         category,
-        "genderType",
         "primaryPhone",
         "secondaryEmail",
         website,
@@ -483,12 +495,11 @@ const syncLeads = async (leadsArray = []) => {
         "createdAt",
         "updatedAt"
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
       ON CONFLICT (id) DO UPDATE SET
         source = EXCLUDED.source,
         "businessName" = EXCLUDED."businessName",
         category = EXCLUDED.category,
-        "genderType" = EXCLUDED."genderType",
         "primaryPhone" = EXCLUDED."primaryPhone",
         "secondaryEmail" = EXCLUDED."secondaryEmail",
         website = EXCLUDED.website,
@@ -511,7 +522,6 @@ const syncLeads = async (leadsArray = []) => {
       source,
       businessName,
       category,
-      genderType,
       primaryPhone,
       secondaryEmail,
       website,
@@ -547,6 +557,7 @@ module.exports = {
   findLeadByBusinessName,
   createLead,
   updateLead,
+  updateLeadStatus,
   deleteLead,
   syncLeads,
 };
