@@ -55,6 +55,7 @@ const authLimiter = rateLimit({
 // Import authentication routes
 const operationsRoutes = require("./routes/operationsRoutes");
 const employeeRoutes = require("./routes/employeeRoutes");
+const employeeProfileRoutes = require("./routes/employeeProfileRoutes");
 const attendanceRoutes = require("./routes/attendanceRoutes");
 const dailyProgressRoutes = require("./routes/dailyProgressRoutes");
 const adminAttendanceRoutes = require("./routes/adminAttendanceRoutes");
@@ -101,6 +102,7 @@ app.use(
 
 app.use("/api/operations", operationsRoutes);
 app.use("/api/employees", employeeRoutes);
+app.use("/api/employee-profile", employeeProfileRoutes);
 app.use("/api/attendance", attendanceRoutes);
 app.use("/api/daily-progress", dailyProgressRoutes);
 app.use("/api/admin/attendance", adminAttendanceRoutes);

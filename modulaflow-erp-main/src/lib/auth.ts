@@ -5,8 +5,11 @@ export interface EmployeeProfile {
   fullName: string;
   email: string;
   phone: string | null;
+  address?: string | null;
   designation: string;
   department: string;
+  joiningDate?: string | null;
+  profilePhoto?: string | null;
   status: string;
 }
 export interface AuthUser {
