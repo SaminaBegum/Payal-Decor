@@ -50,7 +50,7 @@ export function useHeaderSummary(pollMs = 60000) {
     }
   }, []);
 
-   useEffect(() => {
+  useEffect(() => {
     let id: ReturnType<typeof setInterval> | null = null;
 
     const start = () => {
