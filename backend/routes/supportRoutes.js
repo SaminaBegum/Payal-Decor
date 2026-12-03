@@ -44,6 +44,10 @@ const ready = (async () => {
   `);
 })();
 
+ready.catch((err) => {
+  console.error('Support tables initialization failed:', err.message);
+});
+
 // Project-standard auth runs first; this exposes req.userId for the queries below
 const setUserId = (req, res, next) => {
   req.userId = String(req.user.id);
