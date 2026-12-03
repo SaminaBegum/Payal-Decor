@@ -106,7 +106,18 @@ if (!allowedRoles.includes(normalizedRole)) {
     const cleanName = String(full_name).trim();
     const cleanEmail = String(email).trim().toLowerCase();
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    const atIndex = cleanEmail.indexOf("@");
+    const domainDotIndex = cleanEmail.lastIndexOf(".");
+
+    const hasValidEmailStructure =
+      cleanEmail.length <= 254 &&
+      atIndex > 0 &&
+      atIndex === cleanEmail.lastIndexOf("@") &&
+      domainDotIndex > atIndex + 1 &&
+      domainDotIndex < cleanEmail.length - 1 &&
+      !/\s/.test(cleanEmail);
+
+    if (!hasValidEmailStructure) {
       return res.status(400).json({
         success: false,
         message: "Please provide a valid email address.",
