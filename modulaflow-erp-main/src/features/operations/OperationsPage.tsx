@@ -287,7 +287,14 @@ export default function OperationsPage() {
     setEmployeeError(null);
     setEmployeeModal({
       mode: "add",
-      initial: { name: "", role: "", dept: DEPARTMENT_OPTIONS[0] ?? "", email: "", phone: "" },
+     initial: {
+  name: "",
+  role: "",
+  accountRole: "Employee",
+  dept: DEPARTMENT_OPTIONS[0] ?? "",
+  email: "",
+  phone: "",
+},
     });
   };
 
@@ -296,7 +303,14 @@ export default function OperationsPage() {
     setEmployeeModal({
       mode: "edit",
       employee: e,
-      initial: { name: e.name, role: e.role, dept: e.department, email: e.email, phone: e.phone || "" },
+      initial: {
+  name: e.name,
+  role: e.role,
+  accountRole: "Employee",
+  dept: e.department,
+  email: e.email,
+  phone: e.phone || "",
+},
     });
   };
 
@@ -323,7 +337,11 @@ export default function OperationsPage() {
         setEmployees((cur) => cur.map((x) => (x.id === saved.id ? saved : x)));
         notify("success", `${saved.name} updated.`);
       } else {
-        const data = await api("/employees", "POST", { ...body, status: "Active" });
+       const data = await api("/employees", "POST", {
+  ...body,
+  role: v.accountRole,
+  status: "Active",
+});
         if (!data.employee || !data.loginCredentials?.temporaryPassword) {
           throw new Error("Unable to create employee login account.");
         }

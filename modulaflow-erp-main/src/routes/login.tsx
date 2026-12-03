@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff, ArrowRight, LogIn } from "lucide-react";
 import { loginWithCredentials, type UserRole } from "@/lib/auth";
@@ -7,7 +7,7 @@ import { loginWithCredentials, type UserRole } from "@/lib/auth";
 // never from anything the user picks on this page.
 const ROLE_HOME: Record<UserRole, string> = {
   Admin: "/",
-  Manager: "/", // change when a manager dashboard route exists
+  Manager: "/manager-dashboard",
   Employee: "/employee-dashboard",
 };
 

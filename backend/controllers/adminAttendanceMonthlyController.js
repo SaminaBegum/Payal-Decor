@@ -4,7 +4,27 @@ const pool = require("../config/db");
 const getAdminMonthlyAttendance = async (req, res) => {
   try {
     const { month, employeeId } = req.query;
+let departmentFilter = null;
 
+if (String(req.user?.role || "").trim().toLowerCase() === "manager") {
+  const managerResult = await pool.query(
+    `SELECT department
+     FROM public.employees
+     WHERE user_id = $1
+       AND LOWER(TRIM(status)) = 'active'
+     LIMIT 1`,
+    [req.user.id]
+  );
+
+  departmentFilter = managerResult.rows[0]?.department;
+
+  if (!departmentFilter || !String(departmentFilter).trim()) {
+    return res.status(403).json({
+      success: false,
+      message: "No active department is linked to this Manager account.",
+    });
+  }
+}
     // Validate month format: YYYY-MM
     const selectedMonth = month || new Date().toISOString().slice(0, 7);
 
@@ -48,6 +68,10 @@ const getAdminMonthlyAttendance = async (req, res) => {
              )
            )
            AND ($2::uuid IS NULL OR e.id = $2::uuid)
+AND (
+  $3::text IS NULL
+  OR LOWER(TRIM(e.department)) = LOWER(TRIM($3))
+)
        ),
        employee_days AS (
          SELECT
@@ -102,7 +126,7 @@ const getAdminMonthlyAttendance = async (req, res) => {
        SELECT *
        FROM daily_records
        ORDER BY full_name ASC, attendance_date DESC`,
-      [firstDay, employeeId || null]
+      [firstDay, employeeId || null, departmentFilter]
     );
 
     const records = result.rows;
