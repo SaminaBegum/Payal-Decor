@@ -9,12 +9,13 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/erp/AppShell";
+import { getAuthToken } from "@/lib/auth";
 
 const API_BASE = (
   import.meta.env["VITE_API_URL"] || "http://localhost:5000/api"
 ).replace(/\/+$/, "");
 
-type ProjectStatus = "Pending" | "InProgress" | "Completed";
+type ProjectStatus = "Pending" | "InProgress" | "OnHold" | "Completed";
 type StatusFilter = "All" | ProjectStatus;
 
 interface Project {
@@ -35,7 +36,7 @@ interface Project {
 interface CustomerOption {
   id: string;
   name: string;
-  company: string;
+  company?: string | null;
 }
 
 interface ProjectForm {
@@ -66,11 +67,18 @@ const emptyForm: ProjectForm = {
   notes: "",
 };
 
-const FILTERS: StatusFilter[] = ["All", "InProgress", "Pending", "Completed"];
+const FILTERS: StatusFilter[] = [
+  "All",
+  "InProgress",
+  "Pending",
+  "OnHold",
+  "Completed",
+];
 
 const statusStyle: Record<ProjectStatus, string> = {
   Pending: "bg-amber-100 text-amber-800",
   InProgress: "bg-blue-100 text-blue-800",
+  OnHold: "bg-red-100 text-red-800",
   Completed: "bg-green-100 text-green-800",
 };
 
@@ -116,9 +124,16 @@ function ProjectsPage() {
     setLoading(true);
     setError("");
 
-    // Projects load first. They must show even if CRM customers are not available.
+    const token = getAuthToken();
+    const authHeaders: Record<string, string> = token
+      ? { Authorization: `Bearer ${token}` }
+      : {};
+
+    // Projects load first so the list still shows even if customers fail to load.
     try {
-      const projectRes = await fetch(`${API_BASE}/projects`);
+      const projectRes = await fetch(`${API_BASE}/projects`, {
+        headers: authHeaders,
+      });
       const projectData = await readResponse(projectRes);
       setProjects(projectData.projects ?? []);
     } catch (err) {
@@ -129,11 +144,21 @@ function ProjectsPage() {
       setLoading(false);
     }
 
-    // CRM customers are optional. If the API is missing, the form uses a text box.
     try {
-      const customerRes = await fetch(`${API_BASE}/crm/customers`);
+      const customerRes = await fetch(`${API_BASE}/projects/customers`, {
+        headers: authHeaders,
+      });
       const customerData = await readResponse(customerRes);
-      setCustomers(customerData.customers ?? []);
+      const rawCustomers = Array.isArray(customerData.customers)
+        ? customerData.customers
+        : [];
+      setCustomers(
+        rawCustomers.map((customer: Record<string, unknown>) => ({
+          id: String(customer["id"] ?? ""),
+          name: String(customer["name"] ?? ""),
+          company: customer["company"] ? String(customer["company"]) : null,
+        })),
+      );
     } catch {
       setCustomers([]);
     }
@@ -181,10 +206,17 @@ function ProjectsPage() {
 
   function openEditForm(project: Project) {
     setEditingId(project.id);
+    const matchedCustomer =
+      customers.find((customer) => customer.id === project.customerId) ||
+      customers.find(
+        (customer) =>
+          customer.name.trim().toLowerCase() ===
+          (project.customerName ?? "").trim().toLowerCase(),
+      );
     setForm({
       name: project.name ?? "",
-      customerId: project.customerId ?? "",
-      customerName: project.customerName ?? "",
+      customerId: matchedCustomer?.id ?? project.customerId ?? "",
+      customerName: matchedCustomer?.name ?? project.customerName ?? "",
       site: project.site ?? "",
       projectLead: project.projectLead ?? "",
       measuredArea: project.measuredArea ?? "",
@@ -215,15 +247,20 @@ function ProjectsPage() {
         ? `${API_BASE}/projects/${encodeURIComponent(editingId)}`
         : `${API_BASE}/projects`;
 
+      const selectedCustomer = customers.find(
+        (customer) => customer.id === form.customerId,
+      );
       const response = await fetch(url, {
         method: editingId ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: form.name,
-          customerId: form.customerId,
-          customerName:
-            customers.find((c) => c.id === form.customerId)?.name ||
-            form.customerName,
+          customerId: selectedCustomer
+            ? selectedCustomer.id
+            : form.customerId || null,
+          customerName: selectedCustomer
+            ? selectedCustomer.name
+            : form.customerName,
           site: form.site,
           projectLead: form.projectLead,
           measuredArea: form.measuredArea,
@@ -478,10 +515,41 @@ function ProjectsPage() {
                     <select
                       className={inputClass}
                       required
-                      value={form.customerId}
-                      onChange={(e) => updateField("customerId", e.target.value)}
+                      value={
+                        customers.some(
+                          (customer) => customer.id === form.customerId,
+                        )
+                          ? form.customerId
+                          : form.customerName
+                            ? `legacy:${form.customerName}`
+                            : ""
+                      }
+                      onChange={(e) => {
+                        const selectedValue = e.target.value;
+                        if (selectedValue.startsWith("legacy:")) {
+                          return;
+                        }
+                        const selectedCustomer = customers.find(
+                          (customer) => customer.id === selectedValue,
+                        );
+                        setForm((prev) => ({
+                          ...prev,
+                          customerId: selectedCustomer ? selectedCustomer.id : "",
+                          customerName: selectedCustomer
+                            ? selectedCustomer.name
+                            : "",
+                        }));
+                      }}
                     >
                       <option value="">Select customer</option>
+                      {form.customerName &&
+                        !customers.some(
+                          (customer) => customer.id === form.customerId,
+                        ) && (
+                          <option value={`legacy:${form.customerName}`}>
+                            {form.customerName} (Current)
+                          </option>
+                        )}
                       {customers.map((customer) => (
                         <option key={customer.id} value={customer.id}>
                           {customer.name}
@@ -566,6 +634,7 @@ function ProjectsPage() {
                   >
                     <option value="Pending">Pending</option>
                     <option value="InProgress">InProgress</option>
+                    <option value="OnHold">OnHold</option>
                     <option value="Completed">Completed</option>
                   </select>
                 </label>

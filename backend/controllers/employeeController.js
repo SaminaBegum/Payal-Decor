@@ -1,4 +1,13 @@
-﻿const crypto = require("crypto");
+﻿const generateTempPassword = () => {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+  let password = "";
+  for (let i = 0; i < 12; i++) {
+    password += chars[crypto.randomInt(chars.length)];
+  }
+  return password;
+};
+
+const crypto = require("crypto");
 const { hashPassword } = require("../utils/passwordUtils");
 
 const {
@@ -93,7 +102,7 @@ const createEmployee = async (req, res) => {
       });
     }
 
-    const temporaryPassword = crypto.randomBytes(12).toString("base64url");
+    const temporaryPassword = generateTempPassword();
     const password_hash = await hashPassword(temporaryPassword);
 
     const employee = await createEmployeeWithUser({

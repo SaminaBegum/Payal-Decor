@@ -811,40 +811,44 @@ function Dashboard() {
           {inventorySummary.length === 0 ? (
             <EmptyState />
           ) : (
-            <ul className="space-y-3 text-sm">
-              {inventorySummary.map((i) => {
-                const isLow = i.status === "Low Stock";
-                return (
-                  <li
-                    key={i.item}
-                    className="flex items-center gap-3 rounded-lg border border-border/50 p-2.5 transition-colors hover:bg-muted/40"
-                  >
-                    <span
-                      className={cn(
-                        "grid size-8 shrink-0 place-items-center rounded-md shadow-xs",
-                        isLow ? "bg-destructive/10 text-destructive" : "bg-secondary text-secondary-foreground",
-                      )}
-                    >
-                      <PackagePlus className="size-4" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-medium text-foreground">{i.item}</p>
-                      <p className="tabular text-[11px] text-muted-foreground">{i.qty}</p>
-                    </div>
-                    {i.status && (
-                      <span
-                        className={cn(
-                          "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold",
-                          isLow ? "bg-destructive/15 text-destructive" : "bg-success/15 text-success",
-                        )}
-                      >
-                        {tr(i.status)}
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+      <ul className="space-y-3 text-sm">
+  {inventorySummary.map((i) => {
+    const isLow = i.status === "Low Stock";
+    return (
+      <li key={i.item}>
+        <Link
+          to={`/inventory?category=${encodeURIComponent(i.item)}`}
+          title={`Open ${i.item} in Inventory`}
+          className="group flex items-center gap-3 rounded-lg border border-border/50 p-2.5 transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        >
+          <span
+            className={cn(
+              "grid size-8 shrink-0 place-items-center rounded-md shadow-xs",
+              isLow ? "bg-destructive/10 text-destructive" : "bg-secondary text-secondary-foreground",
+            )}
+          >
+            <PackagePlus className="size-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs font-medium text-foreground">{i.item}</p>
+            <p className="tabular text-[11px] text-muted-foreground">{i.qty}</p>
+          </div>
+          {i.status && (
+            <span
+              className={cn(
+                "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                isLow ? "bg-destructive/15 text-destructive" : "bg-success/15 text-success",
+              )}
+            >
+              {tr(i.status)}
+            </span>
+          )}
+          <ArrowRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+        </Link>
+      </li>
+    );
+  })}
+</ul>
           )}
         </Panel>
 

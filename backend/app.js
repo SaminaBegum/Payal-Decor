@@ -3,6 +3,7 @@ const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const corsOptions = require("./config/cors");
+const supportRoutes = require("./routes/supportRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
 // Import routes
 const authRoutes = require("./routes/authRoutes");
@@ -20,6 +21,7 @@ const purchaseRoutes = require("./routes/purchaseRoutes");
 const reportsRoutes = require("./routes/reportsRoutes");
 const installationRoutes = require("./routes/installationRoutes");
 const projectRoutes = require("./routes/projectRoutes");
+const employeeProjectRoutes = require("./routes/employeeProjectRoutes");
 const dispatchRoutes = require("./routes/dispatchRoutes");
 const productRoutes = require("./routes/productRoutes");
 const authMiddleware = require("./middleware/authMiddleware");
@@ -27,7 +29,7 @@ const roleMiddleware = require("./middleware/roleMiddleware");
 const staff = [authMiddleware, roleMiddleware("Admin", "Manager")];
 const inventoryProductRoutes = require("./routes/inventoryProductRoutes"); // NEW
 
-
+const headerRoutes = require("./routes/headerRoutes");
 const app = express();
 
 // Security HTTP headers
@@ -55,9 +57,11 @@ const authLimiter = rateLimit({
 const operationsRoutes = require("./routes/operationsRoutes");
 const employeeRoutes = require("./routes/employeeRoutes");
 const attendanceRoutes = require("./routes/attendanceRoutes");
+const dailyProgressRoutes = require("./routes/dailyProgressRoutes");
 const adminAttendanceRoutes = require("./routes/adminAttendanceRoutes");
 const leaveRoutes = require("./routes/leaveRoutes");
 const adminLeaveRoutes = require("./routes/adminLeaveRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
 // General rate limiter for all API endpoints
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -99,9 +103,12 @@ app.use(
 app.use("/api/operations", operationsRoutes);
 app.use("/api/employees", employeeRoutes);
 app.use("/api/attendance", attendanceRoutes);
+app.use("/api/daily-progress", dailyProgressRoutes);
 app.use("/api/admin/attendance", adminAttendanceRoutes);
 app.use("/api/leaves", leaveRoutes);
 app.use("/api/admin/leaves", adminLeaveRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/support", supportRoutes);
 
 // CRM routes
 app.use("/api/crm", crmRoutes);
@@ -142,6 +149,7 @@ app.use("/api/installations", installationRoutes);
 
 // Project routes
 app.use("/api/projects", projectRoutes);
+app.use("/api/employee-projects", employeeProjectRoutes);
 // Dispatch & Delivery routes
 app.use("/api/dispatches", dispatchRoutes);
 
@@ -158,7 +166,10 @@ app.use("/reports", reportsRoutes);
 app.use("/api/products", productRoutes);
 app.use("/products", productRoutes);
 app.use("/api/dashboard", ...staff, dashboardRoutes);
-
+app.use("/api/header", ...staff, headerRoutes);
 // Inventory Products routes
 app.use("/api/inventory-products", inventoryProductRoutes);
 module.exports = app;
+
+
+

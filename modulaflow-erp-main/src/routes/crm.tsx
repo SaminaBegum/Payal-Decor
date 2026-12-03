@@ -28,12 +28,14 @@ import {
   Database,
   Copy,
   Send,
+  Video,
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/erp/AppShell";
 import { INITIAL_CRM_RECORDS, type CRMLead } from "@/data/crm-data";
-
+import { ScheduleMeetingModal } from "@/components/erp/ScheduleMeetingModal";
+import { openChatForLead } from "@/hooks/useHeaderSummary";
 const API_BASE = (
   import.meta.env["VITE_API_URL"] || "http://localhost:5000/api"
 ).replace(/\/+$/, "");
@@ -256,7 +258,7 @@ function CRMPage() {
 
   // View Details Modal State
   const [viewingLead, setViewingLead] = useState<CRMLead | null>(null);
-
+  const [meetingLead, setMeetingLead] = useState<CRMLead | null>(null);
   // Import Modal State
   const [showImportModal, setShowImportModal] = useState(false);
   const [importText, setImportText] = useState("");
@@ -343,10 +345,10 @@ function CRMPage() {
         const serverLeads = Array.isArray(dbData)
           ? dbData
           : Array.isArray(dbData.leads)
-          ? dbData.leads
-          : Array.isArray(dbData.data)
-          ? dbData.data
-          : null;
+            ? dbData.leads
+            : Array.isArray(dbData.data)
+              ? dbData.data
+              : null;
 
         if (serverLeads && serverLeads.length > 0) {
           // Filter out corrupted leads if any exist on server
@@ -1065,11 +1067,10 @@ function CRMPage() {
         {/* Feedback Alert Message */}
         {feedbackMsg && (
           <div
-            className={`flex items-center justify-between rounded-xl border p-3 text-sm ${
-              feedbackMsg.type === "success"
-                ? "border-green-200 bg-green-50 text-green-800"
-                : "border-red-200 bg-red-50 text-red-800"
-            }`}
+            className={`flex items-center justify-between rounded-xl border p-3 text-sm ${feedbackMsg.type === "success"
+              ? "border-green-200 bg-green-50 text-green-800"
+              : "border-red-200 bg-red-50 text-red-800"
+              }`}
           >
             <div className="flex items-center gap-2">
               {feedbackMsg.type === "success" ? (
@@ -1452,7 +1453,7 @@ function CRMPage() {
                       Links
                     </th>
                     {/* 12. ACTIONS */}
-                    <th scope="col" className="p-3.5 min-w-[96px] w-24 text-center">
+                    <th scope="col" className="p-3.5 w-40 text-center">
                       Actions
                     </th>
                   </tr>
@@ -1658,6 +1659,27 @@ function CRMPage() {
                         {/* 12. ACTIONS */}
                         <td className="p-3.5 align-top text-center">
                           <div className="flex items-center justify-center gap-1">
+
+                            <button
+                              type="button"
+                              onClick={() => setMeetingLead(lead)}
+                              title="Schedule meeting (Google Meet / WhatsApp)"
+                              className="rounded p-1 text-indigo-600 hover:bg-indigo-50 transition-colors"
+                            >
+                              <Video className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openChatForLead(lead).catch((err) =>
+                                  setFeedbackMsg({ type: "error", text: err.message })
+                                )
+                              }
+                              title="Open chat / WhatsApp"
+                              className="rounded p-1 text-emerald-600 hover:bg-emerald-50 transition-colors"
+                            >
+                              <MessageSquare className="h-4 w-4" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => setViewingLead(lead)}
@@ -2308,6 +2330,14 @@ function CRMPage() {
               </div>
             </div>
           </div>
+        )}
+        {meetingLead && (
+          <ScheduleMeetingModal
+            lead={meetingLead}
+            apiFetch={apiFetch}
+            onClose={() => setMeetingLead(null)}
+            onSaved={(text) => setFeedbackMsg({ type: "success", text })}
+          />
         )}
       </div>
     </AppShell>
