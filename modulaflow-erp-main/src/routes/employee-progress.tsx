@@ -6,21 +6,28 @@ import {
   CalendarDays,
   ClipboardList,
   Clock3,
+  FileDown,
   Loader2,
   RefreshCw,
   Search,
   TrendingUp,
 } from "lucide-react";
+import { toast } from "sonner";
 
 import { EmployeeShell } from "@/components/erp/EmployeeShell";
-import { getAuthToken } from "@/lib/auth";
+import { getAuthToken, getCurrentUser } from "@/lib/auth";
+import {
+  downloadDailyProgressPdf,
+  type DailyProgressPdfEntry,
+} from "@/lib/dailyProgressPdf";
 
 const API_BASE = (
   import.meta.env.VITE_API_URL || "http://localhost:5000/api"
 ).replace(/\/+$/, "");
 
-type ProgressRecord = {
+type ProgressRecord = DailyProgressPdfEntry & {
   id?: number | string;
+  employee_name?: string | null;
   progress_date: string;
   work_summary: string;
   completed_work?: string | null;
@@ -82,7 +89,9 @@ function formatTime(value?: string | null) {
 }
 
 export default function EmployeeProgressPage() {
+  const currentUser = getCurrentUser();
   const [reports, setReports] = useState<ProgressRecord[]>([]);
+  const [employeeName, setEmployeeName] = useState(currentUser?.name || "");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filterMode, setFilterMode] = useState("All");
@@ -116,6 +125,9 @@ export default function EmployeeProgressPage() {
       }
 
       setReports(Array.isArray(data.progress) ? data.progress : []);
+      if (data.employee?.full_name) {
+        setEmployeeName(String(data.employee.full_name));
+      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -198,6 +210,39 @@ export default function EmployeeProgressPage() {
   const formattedTotalHours =
     Number.isInteger(totalHours) ? String(totalHours) : totalHours.toFixed(1);
 
+  const activeFilterLabel =
+    filterMode === "Today"
+      ? "Today"
+      : filterMode === "Blockers"
+        ? "With Blockers"
+        : search.trim()
+          ? `Search: ${search.trim()}`
+          : "All Reports";
+
+  const handleDownloadPdf = (
+    targetReports: ProgressRecord[],
+    filterLabel: string,
+  ) => {
+    if (targetReports.length === 0) {
+      toast.error("No progress reports available to export.");
+      return;
+    }
+
+    try {
+      const { filename } = downloadDailyProgressPdf({
+        reports: targetReports,
+        employeeName: employeeName || "Employee",
+        filterLabel,
+      });
+      toast.success(`Downloaded ${filename}`);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to generate PDF report.";
+      setError(message);
+      toast.error(message);
+    }
+  };
+
   return (
     <EmployeeShell title="Daily Progress">
       <div className="mx-auto max-w-6xl space-y-6">
@@ -222,6 +267,16 @@ export default function EmployeeProgressPage() {
               Submit Update
               <ArrowRight className="size-4" />
             </Link>
+
+            <button
+              type="button"
+              onClick={() => handleDownloadPdf(filteredReports, activeFilterLabel)}
+              disabled={loading || filteredReports.length === 0}
+              className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50"
+            >
+              <FileDown className="size-4" />
+              Download PDF
+            </button>
 
             <button
               type="button"
@@ -355,11 +410,25 @@ export default function EmployeeProgressPage() {
                         )}
                       </div>
 
-                      {item.hours_worked != null && item.hours_worked !== "" && (
-                        <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
-                          {item.hours_worked}h worked
-                        </span>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {item.hours_worked != null && item.hours_worked !== "" && (
+                          <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
+                            {item.hours_worked}h worked
+                          </span>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleDownloadPdf([item], "Single Report")
+                          }
+                          aria-label={`Download PDF for ${formatDate(item.progress_date)}`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-medium hover:bg-muted"
+                        >
+                          <FileDown className="size-3.5" />
+                          PDF
+                        </button>
+                      </div>
                     </div>
 
                     <p className="mt-3 text-sm font-semibold text-foreground">

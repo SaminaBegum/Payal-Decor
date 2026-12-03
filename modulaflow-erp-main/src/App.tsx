@@ -48,6 +48,7 @@ import SiteVisitMeasurementPage from "./routes/site-visit-measurement";
 import VendorsPage from "./routes/vendors";
 import WorkOrdersPage from "./routes/work-orders";
 import EmployeeDashboardPage from "./routes/employee-dashboard";
+import EmployeeProfilePage from "./routes/employee-profile";
 import EmployeeProgressPage from "./routes/employee-progress";
 import EmployeeTasksPage from "./routes/employee-tasks";
 import AdminAttendancePage from "./routes/admin-attendance";
@@ -128,6 +129,7 @@ function AppRoutes() {
 
           <Route path="/employee-tasks" element={<EmployeeTasksPage />} />
           <Route path="/employee-progress" element={<EmployeeProgressPage />} />
+          <Route path="/employee-profile" element={<EmployeeProfilePage />} />
           <Route path="/employee-attendance" element={<EmployeeAttendance />} />
           <Route path="/employee-leaves" element={<EmployeeLeaves />} />
           <Route path="/employee-help" element={<EmployeeHelp />} />
