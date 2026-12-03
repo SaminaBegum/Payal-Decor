@@ -1,4 +1,4 @@
-﻿import { useMemo } from "react";
+import { useMemo } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -53,6 +53,7 @@ import EmployeeTasksPage from "./routes/employee-tasks";
 import AdminAttendancePage from "./routes/admin-attendance";
 import EmployeeAttendance from "./routes/employee-attendance";
 import AdminLeavesPage from "./routes/admin-leaves";
+import AdminSupportPage from "./routes/admin-support";
 import EmployeeLeaves from "./routes/employee-leaves";
 import EmployeeHelp from "./routes/employee-help";
 import EmployeeNotificationsPage from "./routes/employee-notifications";
@@ -135,6 +136,7 @@ function AppRoutes() {
         <Route element={<RequireNonEmployee />}>
           <Route path="/admin/attendance" element={<AdminAttendancePage />} />
           <Route path="/admin/leaves" element={<AdminLeavesPage />} />
+          <Route path="/admin/support" element={<AdminSupportPage />} />
         <Route path="/" element={<Dashboard />} />
         <Route path="/accounts" element={<Accounts />} />
         <Route path="/crm" element={<CRMPage />} />

@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { getAuthToken } from "@/lib/auth";
 import {
   Bell,
   Calendar,
@@ -131,7 +133,7 @@ export function HeaderActions({
     threads,
     messages,
     activeThreadId,
-    unreadNotifCount,
+    unreadNotifCount: headerUnreadNotifCount,
     totalUnreadMessages,
     markNotificationRead,
     markAllNotificationsRead,
@@ -187,7 +189,7 @@ export function HeaderActions({
   const handleNotificationClick = (n: AppNotification) => {
     if (!n.read) markNotificationRead(n.id);
     if (n.category === "meeting") setCalendarOpen(true);
-    // TODO: for other categories, navigate to n.actionUrl with your router
+    else if (n.actionUrl) navigate(n.actionUrl);
   };
 
   const handleAddMeeting = async (e: React.FormEvent) => {
@@ -251,6 +253,40 @@ export function HeaderActions({
 
   const activeThread = threads.find((t: ConversationThread) => t.id === activeThreadId);
 
+  // Employee portal: bell shows the employee's own unread count
+  const routeLoc = useLocation();
+  const navigate = useNavigate();
+  const isEmployee = routeLoc.pathname.startsWith("/employee");
+  const [employeeUnread, setEmployeeUnread] = useState(0);
+  const unreadNotifCount = isEmployee ? employeeUnread : headerUnreadNotifCount;
+
+  useEffect(() => {
+    if (!isEmployee) return;
+    const apiBase = (import.meta.env.VITE_API_URL || "http://localhost:5000/api").replace(/\/+$/, "");
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const token = getAuthToken();
+        if (!token) return;
+        const res = await fetch(`${apiBase}/notifications/unread-count`, {
+          headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!cancelled && data.success) setEmployeeUnread(Number(data.unreadCount) || 0);
+      } catch {
+        /* ignore */
+      }
+    };
+    load();
+    const timer = window.setInterval(load, 30000);
+    window.addEventListener("employee-notifications-changed", load);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("employee-notifications-changed", load);
+    };
+  }, [isEmployee, routeLoc.pathname]);
+
   return (
     <>
       <div className="flex items-center gap-1">
@@ -260,7 +296,7 @@ export function HeaderActions({
         <Popover>
           <PopoverTrigger asChild>
             <button
-              title="Notifications"
+              title="Notifications" onClick={isEmployee ? (e) => { e.preventDefault(); navigate("/employee-notifications"); } : undefined}
               className="relative rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer focus:outline-none"
             >
               <Bell className="size-5" />

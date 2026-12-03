@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 
+import { useNavigate } from "react-router-dom";
 import { EmployeeShell } from "@/components/erp/EmployeeShell";
 import { getAuthToken } from "@/lib/auth";
 
@@ -107,6 +108,7 @@ export default function EmployeeNotificationsPage() {
   const [success, setSuccess] = useState("");
   const [filter, setFilter] = useState<FilterType>("all");
   const [search, setSearch] = useState("");
+  const navigate = useNavigate();
 
   const apiRequest = useCallback(
     async (
@@ -156,6 +158,7 @@ export default function EmployeeNotificationsPage() {
       const data = await apiRequest(`/notifications?${params.toString()}`);
 
       setNotifications(data.notifications || []);
+      window.dispatchEvent(new Event("employee-notifications-changed"));
     } catch (err) {
       setError(
         err instanceof Error
@@ -203,6 +206,19 @@ export default function EmployeeNotificationsPage() {
     } finally {
       setBusyId("");
     }
+  };
+
+  const handleOpenLink = async (item: NotificationRecord) => {
+    if (!item.link) return;
+    if (!item.is_read) {
+      try {
+        await apiRequest(`/notifications/${item.id}/read`, { method: "PATCH" });
+        window.dispatchEvent(new Event("employee-notifications-changed"));
+      } catch {
+        /* open the link anyway */
+      }
+    }
+    navigate(item.link);
   };
 
   const handleMarkAllRead = async () => {
@@ -453,7 +469,7 @@ export default function EmployeeNotificationsPage() {
 
                       {item.link && (
                         <a
-                          href={item.link}
+                          href={item.link} onClick={(event) => { event.preventDefault(); handleOpenLink(item); }}
                           className="mt-3 inline-flex text-sm font-medium text-primary hover:underline"
                         >
                           View details
