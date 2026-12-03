@@ -1,4 +1,5 @@
 const purchaseModel = require("../models/purchaseModel");
+const notify = require("../utils/notify");
 
 /**
  * Controller to list all purchase orders
@@ -118,6 +119,14 @@ async function createPurchaseOrder(req, res) {
 
     const newPO = await purchaseModel.createPurchaseOrder(req.body);
 
+    await notify({
+      title: "New Purchase Order Created",
+      message: `${newPO.poNo || newPO.po_no || "A purchase order"} for ${company} is waiting for approval.`,
+      category: "alert",
+      actionText: "Review Purchase Order",
+      actionUrl: "/purchase",
+    });
+
     return res.status(201).json({
       success: true,
       message: "Purchase order created successfully",
@@ -181,6 +190,19 @@ async function updatePurchaseStatus(req, res) {
     }
 
     const updated = await purchaseModel.updatePurchaseStatus(id, String(status).trim());
+
+    const newStatus = String(status).trim();
+    if (updated && /^(approved|received|cancelled)$/i.test(newStatus)) {
+      const poNo = updated.poNo || updated.po_no || `#${id}`;
+      const supplier = updated.vendorCompany || updated.vendor || "";
+      await notify({
+        title: `Purchase Order ${newStatus}`,
+        message: `${poNo}${supplier ? ` (${supplier})` : ""} is now ${newStatus}.`,
+        category: /cancel/i.test(newStatus) ? "alert" : "production",
+        actionText: "View Purchase Orders",
+        actionUrl: "/purchase",
+      });
+    }
 
     if (!updated) {
       return res.status(404).json({

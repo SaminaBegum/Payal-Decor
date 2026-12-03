@@ -37,8 +37,8 @@ const PAGE_SIZE = 40;
 const EMPTY_FORM = { srNo: "", itemName: "", dimension: "", price: "", category: "", series: "" };
 
 const inputCls =
-  "h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-60";
-const labelCls = "mb-1.5 block text-sm font-semibold";
+  "h-9 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-60";
+const labelCls = "mb-1 block text-xs font-semibold text-foreground/80";
 
 const bySrNo = (a: Product, b: Product) =>
   a.srNo.localeCompare(b.srNo, undefined, { numeric: true });
@@ -230,7 +230,7 @@ function ProductImage({
   const shown = src && !broken ? src : undefined;
 
   return (
-    <div className="group relative mx-auto h-16 w-16 shrink-0 md:h-14">
+    <div className="group relative mx-auto h-11 w-11 shrink-0 md:h-9 md:w-9">
       <input
         ref={inputRef}
         type="file"
@@ -263,10 +263,7 @@ function ProductImage({
             className="h-full w-full bg-white object-contain"
           />
         ) : (
-          <span className="flex flex-col items-center">
-            <ImageIcon size={20} />
-            <span className="mt-0.5 text-[10px]">Upload</span>
-          </span>
+          <ImageIcon size={16} />
         )}
       </button>
 
@@ -277,18 +274,18 @@ function ProductImage({
             onClick={() => inputRef.current?.click()}
             title="Change image"
             aria-label="Change image"
-            className="absolute -bottom-2 -right-2 flex h-7 w-7 items-center justify-center rounded-full bg-primary text-white opacity-100 md:h-5 md:w-5 md:opacity-0 md:group-hover:opacity-100"
+            className="absolute -bottom-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-white opacity-100 md:opacity-0 md:group-hover:opacity-100"
           >
-            <Upload size={13} />
+            <Upload size={11} />
           </button>
           <button
             type="button"
             onClick={onRemove}
             title="Remove image"
             aria-label="Remove image"
-            className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full bg-destructive text-white opacity-100 md:h-4 md:w-4 md:opacity-0 md:group-hover:opacity-100"
+            className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-white opacity-100 md:opacity-0 md:group-hover:opacity-100"
           >
-            <X size={12} />
+            <X size={10} />
           </button>
         </>
       )}
@@ -740,23 +737,32 @@ function Inventory() {
   };
 
   /* ---------- render ---------- */
+  const iconBtn =
+    "inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors";
+  const toolBtn =
+    "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50";
+  const selectCls =
+    "h-9 min-w-0 rounded-lg border border-border bg-background px-2.5 text-xs outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
+
   const rowActions = (product: Product) => (
-    <div className="flex gap-2">
+    <div className="flex items-center justify-end gap-0.5">
       <button
         type="button"
         onClick={() => editProduct(product)}
-        className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-700 md:h-9 md:flex-none"
+        title="Edit"
+        aria-label={`Edit ${product.srNo}`}
+        className={cn(iconBtn, "hover:bg-primary/10 hover:text-primary")}
       >
-        <Pencil size={14} />
-        Edit
+        <Pencil size={15} />
       </button>
       <button
         type="button"
         onClick={() => deleteProduct(product)}
-        className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700 md:h-9 md:flex-none"
+        title="Delete"
+        aria-label={`Delete ${product.srNo}`}
+        className={cn(iconBtn, "hover:bg-destructive/10 hover:text-destructive")}
       >
-        <Trash2 size={14} />
-        Delete
+        <Trash2 size={15} />
       </button>
     </div>
   );
@@ -770,241 +776,214 @@ function Inventory() {
     />
   );
 
+  const emptyText =
+    products.length === 0
+      ? "No products yet. Add one or import an Excel file."
+      : "No products found. Try another search or filter.";
+
   return (
     <AppShell title="Inventory">
-      {showForm && (
-        <section
-          ref={formRef}
-          className="mb-5 scroll-mt-4 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-6"
-        >
-          <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold">
-            <Package size={20} />
-            {editingSrNo ? `Edit Product - ${editingSrNo}` : "Add Product"}
-          </h2>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div>
-              <label className={labelCls} htmlFor="p-srno">Sr.No</label>
-              <input
-                id="p-srno"
-                value={form.srNo}
-                disabled={Boolean(editingSrNo)}
-                onChange={(e) => setField("srNo", e.target.value)}
-                placeholder="e.g. RK-1.1"
-                className={inputCls}
-              />
+      <div className="space-y-3">
+        {/* ---------- add / edit form ---------- */}
+        {showForm && (
+          <section
+            ref={formRef}
+            className="scroll-mt-4 overflow-hidden rounded-xl border border-border bg-card shadow-[var(--shadow-card)]"
+          >
+            <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+              <h2 className="flex items-center gap-2 text-sm font-semibold">
+                <Package size={16} className="text-primary" />
+                {editingSrNo ? `Edit product · ${editingSrNo}` : "Add product"}
+              </h2>
+              <button
+                type="button"
+                onClick={closeForm}
+                aria-label="Close form"
+                className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X size={16} />
+              </button>
             </div>
 
-            <div>
-              <label className={labelCls} htmlFor="p-name">Item Name</label>
-              <input
-                id="p-name"
-                value={form.itemName}
-                onChange={(e) => setField("itemName", e.target.value)}
-                placeholder="e.g. Elite C Side Leg - 600"
-                className={inputCls}
-              />
-            </div>
-
-            <div>
-              <label className={labelCls} htmlFor="p-series">Series</label>
-              <input
-                id="p-series"
-                list="series-list"
-                value={form.series}
-                onChange={(e) => setField("series", e.target.value)}
-                placeholder="e.g. Rock"
-                className={inputCls}
-              />
-              <datalist id="series-list">
-                {seriesList.map((s) => <option key={s} value={s} />)}
-              </datalist>
-            </div>
-
-            <div>
-              <label className={labelCls} htmlFor="p-cat">Category</label>
-              <input
-                id="p-cat"
-                value={form.category}
-                onChange={(e) => setField("category", e.target.value)}
-                placeholder="e.g. Side Legs"
-                className={inputCls}
-              />
-            </div>
-
-            <div>
-              <label className={labelCls} htmlFor="p-dim">Dimension</label>
-              <input
-                id="p-dim"
-                value={form.dimension}
-                onChange={(e) => setField("dimension", e.target.value)}
-                placeholder="e.g. 590X725"
-                className={inputCls}
-              />
-            </div>
-
-            <div>
-              <label className={labelCls} htmlFor="p-price">Price (₹)</label>
-              <input
-                id="p-price"
-                type="number"
-                inputMode="decimal"
-                min={0}
-                value={form.price}
-                onChange={(e) => setField("price", e.target.value)}
-                placeholder="e.g. 2850"
-                className={inputCls}
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <span className={labelCls}>Image</span>
-              <div className="flex flex-wrap items-center gap-3">
+            <div className="grid grid-cols-2 gap-3 p-4 md:grid-cols-4">
+              <div>
+                <label className={labelCls} htmlFor="p-srno">Sr.No *</label>
                 <input
-                  ref={formImageRef}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = "";
-                    if (!file) return;
-                    const url = await pickImage(file);
-                    if (url) setFormImage(url);
-                  }}
+                  id="p-srno"
+                  value={form.srNo}
+                  disabled={Boolean(editingSrNo)}
+                  onChange={(e) => setField("srNo", e.target.value)}
+                  placeholder="e.g. RK-1.1"
+                  className={inputCls}
                 />
-                <button
-                  type="button"
-                  onClick={() => formImageRef.current?.click()}
-                  className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-medium hover:border-primary hover:text-primary"
-                >
-                  <Upload size={16} />
-                  {formPreview ? "Change image" : "Choose image"}
-                </button>
+              </div>
 
-                {formPreview && (
-                  <div className="relative">
-                    <img
-                      src={formPreview}
-                      alt="Preview"
-                      className="h-14 w-16 rounded-md border border-border bg-white object-contain"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setFormImage(null)}
-                      aria-label="Remove image"
-                      className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-white"
-                    >
-                      <X size={12} />
-                    </button>
-                  </div>
-                )}
+              <div className="col-span-2 md:col-span-2">
+                <label className={labelCls} htmlFor="p-name">Item name *</label>
+                <input
+                  id="p-name"
+                  value={form.itemName}
+                  onChange={(e) => setField("itemName", e.target.value)}
+                  placeholder="e.g. Elite C Side Leg - 600"
+                  className={inputCls}
+                />
+              </div>
+
+              <div>
+                <label className={labelCls} htmlFor="p-series">Series</label>
+                <input
+                  id="p-series"
+                  list="series-list"
+                  value={form.series}
+                  onChange={(e) => setField("series", e.target.value)}
+                  placeholder="e.g. Rock"
+                  className={inputCls}
+                />
+                <datalist id="series-list">
+                  {seriesList.map((s) => <option key={s} value={s} />)}
+                </datalist>
+              </div>
+
+              <div>
+                <label className={labelCls} htmlFor="p-cat">Category</label>
+                <input
+                  id="p-cat"
+                  value={form.category}
+                  onChange={(e) => setField("category", e.target.value)}
+                  placeholder="e.g. Side Legs"
+                  className={inputCls}
+                />
+              </div>
+
+              <div>
+                <label className={labelCls} htmlFor="p-dim">Dimension</label>
+                <input
+                  id="p-dim"
+                  value={form.dimension}
+                  onChange={(e) => setField("dimension", e.target.value)}
+                  placeholder="e.g. 590X725"
+                  className={inputCls}
+                />
+              </div>
+
+              <div>
+                <label className={labelCls} htmlFor="p-price">Price (₹) *</label>
+                <input
+                  id="p-price"
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  value={form.price}
+                  onChange={(e) => setField("price", e.target.value)}
+                  placeholder="e.g. 2850"
+                  className={inputCls}
+                />
+              </div>
+
+              <div>
+                <span className={labelCls}>Image</span>
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={formImageRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!file) return;
+                      const url = await pickImage(file);
+                      if (url) setFormImage(url);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => formImageRef.current?.click()}
+                    className={cn(toolBtn, "flex-1")}
+                  >
+                    <Upload size={14} />
+                    {formPreview ? "Change" : "Choose"}
+                  </button>
+
+                  {formPreview && (
+                    <div className="relative shrink-0">
+                      <img
+                        src={formPreview}
+                        alt="Preview"
+                        className="h-9 w-9 rounded-md border border-border bg-white object-contain"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setFormImage(null)}
+                        aria-label="Remove image"
+                        className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-white"
+                      >
+                        <X size={10} />
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-            <button
-              type="button"
-              onClick={saveProduct}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 text-sm font-semibold text-white hover:bg-blue-700"
-            >
-              <Save size={18} />
-              {editingSrNo ? "Update Product" : "Save Product"}
-            </button>
-
-            <button
-              type="button"
-              onClick={closeForm}
-              className="h-11 rounded-xl border border-border bg-background px-6 text-sm font-medium hover:bg-muted"
-            >
-              Cancel
-            </button>
-
-            {error && <span className="text-sm font-medium text-destructive">{error}</span>}
-          </div>
-        </section>
-      )}
-
-      {!showForm && (error || message) && (
-        <div
-          role={error ? "alert" : "status"}
-          className={cn(
-            "mb-3 flex flex-wrap items-center gap-3 px-1 text-sm font-medium",
-            error ? "text-destructive" : "text-success",
-          )}
-        >
-          <span>{error || message}</span>
-          {error && !serverOk && (
-            <button
-              type="button"
-              onClick={() => void loadProducts()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
-            >
-              <RefreshCw size={14} />
-              Retry
-            </button>
-          )}
-        </div>
-      )}
-
-      <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
-        <header className="flex flex-col gap-4 px-4 py-4 sm:px-6 sm:py-5 xl:flex-row xl:items-center xl:justify-between">
-          <div>
-            <h2 className="text-lg font-semibold">Product Catalogue</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              <span className="font-semibold text-primary">{filteredProducts.length}</span> of{" "}
-              {products.length} products
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-3 xl:flex-row xl:flex-wrap xl:items-center">
-            <div className="grid grid-cols-3 gap-2 xl:flex xl:gap-3">
+            <div className="flex flex-wrap items-center gap-2 border-t border-border bg-muted/30 px-4 py-2.5">
               <button
                 type="button"
-                onClick={openForm}
-                className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 text-sm font-semibold text-white hover:bg-blue-700 xl:px-5"
+                onClick={saveProduct}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
               >
-                <Plus size={18} />
-                Add
+                <Save size={14} />
+                {editingSrNo ? "Update product" : "Save product"}
               </button>
+              <button type="button" onClick={closeForm} className={toolBtn}>
+                Cancel
+              </button>
+              {error && <span className="text-xs font-medium text-destructive">{error}</span>}
+            </div>
+          </section>
+        )}
 
-              <input
-                ref={importRef}
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = "";
-                  if (file) void importExcel(file);
-                }}
-              />
-
+        {/* ---------- status message ---------- */}
+        {!showForm && (error || message) && (
+          <div
+            role={error ? "alert" : "status"}
+            className={cn(
+              "flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2 text-xs font-medium",
+              error
+                ? "border-destructive/30 bg-destructive/10 text-destructive"
+                : "border-success/30 bg-success/10 text-success",
+            )}
+          >
+            <span>{error || message}</span>
+            {error && !serverOk && (
               <button
                 type="button"
-                onClick={() => importRef.current?.click()}
-                disabled={!serverOk}
-                className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-3 text-sm font-medium hover:border-primary hover:text-primary disabled:opacity-50 xl:px-4"
+                onClick={() => void loadProducts()}
+                className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium text-foreground hover:bg-muted"
               >
-                <Upload size={16} />
-                Import
+                <RefreshCw size={12} />
+                Retry
               </button>
+            )}
+          </div>
+        )}
 
-              <button
-                type="button"
-                onClick={exportExcel}
-                className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-green-600 px-3 text-sm font-semibold text-white hover:bg-green-700 xl:px-4"
-              >
-                <FileSpreadsheet size={16} />
-                Excel
-              </button>
+        {/* ---------- catalogue ---------- */}
+        <section className="overflow-hidden rounded-xl border border-border bg-card shadow-[var(--shadow-card)]">
+          {/* toolbar */}
+          <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2.5">
+            <div className="mr-auto min-w-0">
+              <h2 className="text-sm font-semibold leading-tight">Product Catalogue</h2>
+              <p className="text-[11px] text-muted-foreground">
+                <span className="font-semibold text-primary">{filteredProducts.length}</span> of{" "}
+                {products.length} products
+              </p>
             </div>
 
-            <div className="relative w-full xl:w-72">
+            <div className="relative w-full sm:w-56">
               <Search
-                size={18}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                size={15}
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
               />
               <input
                 type="search"
@@ -1012,166 +991,204 @@ function Inventory() {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search name, size, price..."
                 aria-label="Search products"
-                className="h-11 w-full rounded-xl border border-border bg-background pl-10 pr-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                className="h-9 w-full rounded-lg border border-border bg-background pl-8 pr-2 text-xs outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2 xl:flex xl:gap-3">
-              <select
-                value={seriesFilter}
-                onChange={(e) => {
-                  setSeriesFilter(e.target.value);
-                  setCategory("All");
-                }}
-                aria-label="Filter by series"
-                className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary xl:w-44"
-              >
-                <option value="All">All Series</option>
-                {seriesList.map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
+            <select
+              value={seriesFilter}
+              onChange={(e) => {
+                setSeriesFilter(e.target.value);
+                setCategory("All");
+              }}
+              aria-label="Filter by series"
+              className={cn(selectCls, "w-[calc(50%-4px)] sm:w-36")}
+            >
+              <option value="All">All series</option>
+              {seriesList.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
 
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                aria-label="Filter by category"
-                className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary xl:w-56"
-              >
-                <option value="All">All Categories</option>
-                {categories.map((item) => (
-                  <option key={item} value={item}>{item}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </header>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              aria-label="Filter by category"
+              className={cn(selectCls, "w-[calc(50%-4px)] sm:w-44")}
+            >
+              <option value="All">All categories</option>
+              {categories.map((item) => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+            </select>
 
-        {category !== "All" && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-3 sm:px-6">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-              Category: {category}
-              <button
-                type="button"
-                onClick={() => setCategory("All")}
-                aria-label="Clear category filter"
-                className="rounded-full p-0.5 hover:bg-primary/20"
-              >
-                <X size={12} />
-              </button>
-            </span>
-            <span className="text-xs text-muted-foreground">
-              Showing {filteredProducts.length} item(s)
-            </span>
-          </div>
-        )}
+            <input
+              ref={importRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void importExcel(file);
+              }}
+            />
 
-        {/* ---------- phones: cards ---------- */}
-        <ul className="divide-y divide-border border-t border-border md:hidden">
-          {loading ? (
-            <li className="px-4 py-10 text-center text-sm text-muted-foreground">Loading products...</li>
-          ) : shownProducts.length === 0 ? (
-            <li className="px-4 py-10 text-center text-sm text-muted-foreground">
-              {products.length === 0
-                ? "No products yet. Add one or import an Excel file."
-                : "No products found. Try another search."}
-            </li>
-          ) : (
-            shownProducts.map((product) => (
-              <li
-                key={product.srNo}
-                className={cn("flex gap-3 p-4", editingSrNo === product.srNo && "bg-primary/5")}
-              >
-                {thumb(product)}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-xs font-semibold text-muted-foreground">{product.srNo}</span>
-                    <span className="tabular text-sm font-bold">₹ {NUM.format(product.price)}</span>
-                  </div>
-                  <p className="mt-0.5 break-words font-medium leading-snug">{product.itemName}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {product.dimension || "-"}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {product.series} / {product.category}
-                  </p>
-                  <div className="mt-3">{rowActions(product)}</div>
-                </div>
-              </li>
-            ))
-          )}
-        </ul>
-
-        {/* ---------- tablet / desktop: table ---------- */}
-        <div className="hidden max-h-[640px] overflow-auto px-6 pb-2 md:block">
-          <table className="w-full text-sm">
-            <thead className="sticky top-0 z-10">
-              <tr className="bg-muted text-left">
-                <th className="rounded-l-lg px-4 py-3 font-semibold">Sr.No</th>
-                <th className="px-4 py-3 font-semibold">Item Name</th>
-                <th className="px-4 py-3 font-semibold">Dimension</th>
-                <th className="px-4 py-3 text-right font-semibold">Price (₹)</th>
-                <th className="px-4 py-3 text-center font-semibold">Image</th>
-                <th className="rounded-r-lg px-4 py-3 font-semibold">Action</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
-                    Loading products...
-                  </td>
-                </tr>
-              ) : shownProducts.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
-                    {products.length === 0
-                      ? "No products yet. Add one or import an Excel file."
-                      : "No products found. Try another search."}
-                  </td>
-                </tr>
-              ) : (
-                shownProducts.map((product) => (
-                  <tr
-                    key={product.srNo}
-                    className={cn(
-                      "border-b border-border last:border-0 hover:bg-muted/30",
-                      editingSrNo === product.srNo && "bg-primary/5",
-                    )}
-                  >
-                    <td className="px-4 py-3 font-medium">{product.srNo}</td>
-                    <td className="px-4 py-3">
-                      <div className="font-medium">{product.itemName}</div>
-                      <div className="mt-1 text-xs text-muted-foreground">
-                        {product.series} / {product.category}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">{product.dimension || "-"}</td>
-                    <td className="tabular px-4 py-3 text-right font-semibold">
-                      {NUM.format(product.price)}
-                    </td>
-                    <td className="px-4 py-3 text-center">{thumb(product)}</td>
-                    <td className="px-4 py-3">{rowActions(product)}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {!loading && filteredProducts.length > visible && (
-          <div className="flex justify-center border-t border-border p-4">
             <button
               type="button"
-              onClick={() => setVisible((v) => v + PAGE_SIZE)}
-              className="h-11 rounded-xl border border-border bg-background px-6 text-sm font-medium hover:border-primary hover:text-primary"
+              onClick={() => importRef.current?.click()}
+              disabled={!serverOk}
+              title="Import from Excel"
+              className={toolBtn}
             >
-              Show more ({filteredProducts.length - visible} left)
+              <Upload size={14} />
+              Import
+            </button>
+            <button type="button" onClick={exportExcel} title="Export to Excel" className={toolBtn}>
+              <FileSpreadsheet size={14} />
+              Export
+            </button>
+            <button
+              type="button"
+              onClick={openForm}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+            >
+              <Plus size={15} />
+              Add product
             </button>
           </div>
-        )}
-      </section>
+
+          {/* active category filter */}
+          {category !== "All" && (
+            <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/40 px-3 py-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                Category: {category}
+                <button
+                  type="button"
+                  onClick={() => setCategory("All")}
+                  aria-label="Clear category filter"
+                  className="rounded-full p-0.5 hover:bg-primary/20"
+                >
+                  <X size={11} />
+                </button>
+              </span>
+              <span className="text-[11px] text-muted-foreground">
+                {filteredProducts.length} item(s)
+              </span>
+            </div>
+          )}
+
+          {/* ---------- phones: compact list ---------- */}
+          <ul className="hidden divide-y divide-border max-md:block">
+            {loading ? (
+              <li className="px-4 py-8 text-center text-xs text-muted-foreground">Loading products...</li>
+            ) : shownProducts.length === 0 ? (
+              <li className="px-4 py-8 text-center text-xs text-muted-foreground">{emptyText}</li>
+            ) : (
+              shownProducts.map((product) => (
+                <li
+                  key={product.srNo}
+                  className={cn("flex items-center gap-3 px-3 py-2", editingSrNo === product.srNo && "bg-primary/5")}
+                >
+                  {thumb(product)}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-medium leading-tight">{product.itemName}</p>
+                    <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                      {product.srNo}
+                      {product.dimension ? ` · ${product.dimension}` : ""}
+                    </p>
+                    <p className="truncate text-[11px] text-muted-foreground">
+                      {product.series} / {catOf(product)}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="tabular text-[13px] font-semibold">₹ {NUM.format(product.price)}</p>
+                    {rowActions(product)}
+                  </div>
+                </li>
+              ))
+            )}
+          </ul>
+
+          {/* ---------- tablet / desktop: dense table ---------- */}
+          <div className="hidden max-h-[calc(100vh-280px)] min-h-[200px] overflow-auto md:block">
+            <table className="w-full text-[13px]">
+              <thead className="sticky top-0 z-10 bg-muted">
+                <tr className="text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <th className="w-28 px-3 py-2">Sr.No</th>
+                  <th className="px-3 py-2">Item name</th>
+                  <th className="px-3 py-2">Dimension</th>
+                  <th className="px-3 py-2 text-right">Price (₹)</th>
+                  <th className="w-16 px-3 py-2 text-center">Image</th>
+                  <th className="w-24 px-3 py-2 text-right">Actions</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-10 text-center text-xs text-muted-foreground">
+                      Loading products...
+                    </td>
+                  </tr>
+                ) : shownProducts.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-10 text-center text-xs text-muted-foreground">
+                      {emptyText}
+                    </td>
+                  </tr>
+                ) : (
+                  shownProducts.map((product) => (
+                    <tr
+                      key={product.srNo}
+                      className={cn(
+                        "border-b border-border/60 transition-colors last:border-0 hover:bg-muted/40",
+                        editingSrNo === product.srNo && "bg-primary/5",
+                      )}
+                    >
+                      <td className="whitespace-nowrap px-3 py-1.5 font-mono text-xs font-medium text-foreground/80">
+                        {product.srNo}
+                      </td>
+                      <td className="px-3 py-1.5">
+                        <div className="font-medium leading-tight">{product.itemName}</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {product.series} / {catOf(product)}
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-1.5 text-muted-foreground">
+                        {product.dimension || "-"}
+                      </td>
+                      <td className="tabular whitespace-nowrap px-3 py-1.5 text-right font-semibold">
+                        {NUM.format(product.price)}
+                      </td>
+                      <td className="px-3 py-1.5 text-center">{thumb(product)}</td>
+                      <td className="px-3 py-1.5">{rowActions(product)}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* footer */}
+          {!loading && filteredProducts.length > 0 && (
+            <div className="flex items-center justify-between gap-3 border-t border-border bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">
+              <span>
+                Showing {shownProducts.length} of {filteredProducts.length}
+              </span>
+              {filteredProducts.length > visible && (
+                <button
+                  type="button"
+                  onClick={() => setVisible((v) => v + PAGE_SIZE)}
+                  className="rounded-md border border-border bg-background px-3 py-1 text-xs font-medium text-foreground hover:bg-muted"
+                >
+                  Show more ({filteredProducts.length - visible} left)
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
     </AppShell>
   );
 }

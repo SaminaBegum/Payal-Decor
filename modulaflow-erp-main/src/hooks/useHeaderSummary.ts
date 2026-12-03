@@ -50,10 +50,36 @@ export function useHeaderSummary(pollMs = 60000) {
     }
   }, []);
 
-  useEffect(() => {
+   useEffect(() => {
+    let id: ReturnType<typeof setInterval> | null = null;
+
+    const start = () => {
+      if (id === null) id = setInterval(refresh, pollMs);
+    };
+    const stop = () => {
+      if (id !== null) {
+        clearInterval(id);
+        id = null;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stop();
+      } else {
+        refresh();
+        start();
+      }
+    };
+
     refresh();
-    const id = setInterval(refresh, pollMs);
-    return () => clearInterval(id);
+    if (!document.hidden) start();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, [refresh, pollMs]);
 
   /* Notifications */
@@ -120,7 +146,8 @@ export function useHeaderSummary(pollMs = 60000) {
     unreadNotifCount: data.notifications.filter((n) => !n.read).length,
     totalUnreadMessages: data.threads.reduce((s, t) => s + (t.unreadCount ?? 0), 0),
     markNotificationRead,
-    markAllNotificationsRead,    deleteNotification,
+    markAllNotificationsRead,
+    deleteNotification,
     clearNotifications,
     addMeeting,
     updateMeetingStatus,

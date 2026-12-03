@@ -2111,3 +2111,25 @@ ALTER TABLE ONLY public.user_permissions
 
 \unrestrict R9yhWeqsYouRZoN1OrAUAX9hMHJd0OOJtfvrDnZdydHWOfdjfltYvuhTvOAS0OO
 
+
+--
+-- Name: system_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE IF NOT EXISTS public.system_settings (
+    key character varying(80) PRIMARY KEY,
+    value jsonb NOT NULL DEFAULT '{}'::jsonb,
+    updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+--
+-- Name: audit_logs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE IF NOT EXISTS public.audit_logs (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    action character varying(120) NOT NULL,
+    details text,
+    actor character varying(255),
+    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);

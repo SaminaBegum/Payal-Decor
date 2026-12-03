@@ -1,3 +1,4 @@
+﻿import { ADMIN_API, adminFetch } from "@/lib/adminApi";
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -27,6 +28,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import "@/i18n";
 
+import { useEffect as useEffectMS, useState as useStateMS } from "react";
 import { cn } from "@/lib/utils";
 import { UserMenu } from "@/components/UserMenu";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
@@ -81,6 +83,30 @@ function Sidebar({
   const { t } = useTranslation();
   const { pathname } = useLocation();
 
+  const [hiddenModules, setHiddenModules] = useStateMS<string[]>([]);
+
+  useEffectMS(() => {
+    const loadHidden = async () => {
+      try {
+        const token =
+          localStorage.getItem("token") ??
+          localStorage.getItem("authToken") ??
+          localStorage.getItem("accessToken");
+        const res = await adminFetch(ADMIN_API + "/module-settings", {
+          headers: token ? { Authorization: "Bearer " + token } : {},
+        });
+        if (!res.ok) return;
+        const list: { name: string; enabled: boolean }[] = await res.json();
+        setHiddenModules(list.filter((m) => !m.enabled).map((m) => m.name));
+      } catch {
+        // request failed: sidebar stays unchanged
+      }
+    };
+    loadHidden();
+    window.addEventListener("modules-changed", loadHidden);
+    return () => window.removeEventListener("modules-changed", loadHidden);
+  }, []);
+
   return (
     <aside
       className={cn(
@@ -109,7 +135,7 @@ function Sidebar({
         </p>
 
         <ul className="space-y-0.5">
-          {NAV.map((item) => {
+          {NAV.filter((item) => !hiddenModules.includes(item.label)).map((item) => {
             const active =
               item.to === pathname ||
               Boolean(item.to && item.to !== "/" && pathname.startsWith(`${item.to}/`));
