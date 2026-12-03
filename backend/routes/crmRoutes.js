@@ -6,6 +6,7 @@ const {
   getLeadById,
   createLead,
   updateLead,
+  updateLeadStatus,
   deleteLead,
   syncLeads,
 } = require("../controllers/crmController");
@@ -27,6 +28,7 @@ router.get("/leads", getLeads);
 router.get("/leads/:id", getLeadById);
 router.post("/leads", createLead);
 router.put("/leads/:id", updateLead);
+router.patch("/leads/:id/status", updateLeadStatus);
 router.delete("/leads/:id", deleteLead);
 
 // Root CRM aliases
@@ -34,6 +36,7 @@ router.get("/", getLeads);
 router.get("/:id", getLeadById);
 router.post("/", createLead);
 router.put("/:id", updateLead);
+router.patch("/:id/status", updateLeadStatus);
 router.delete("/:id", deleteLead);
 
 module.exports = router;

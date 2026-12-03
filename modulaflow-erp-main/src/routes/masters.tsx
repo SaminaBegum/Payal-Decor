@@ -13,8 +13,10 @@ import {
   CheckCircle2,
   XCircle,
   AlertCircle,
-  X,
+
   Sparkles,
+
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/erp/AppShell";
@@ -682,11 +684,10 @@ export function MastersPage() {
                       {/* Status */}
                       <td className="p-3 text-center">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${
-                            p.status === "Active"
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              : "bg-gray-100 text-gray-600 border-gray-200"
-                          }`}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${p.status === "Active"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : "bg-gray-100 text-gray-600 border-gray-200"
+                            }`}
                         >
                           {p.status === "Active" ? (
                             <CheckCircle2 className="h-3 w-3 text-emerald-600" />

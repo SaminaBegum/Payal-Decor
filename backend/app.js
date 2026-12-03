@@ -3,6 +3,7 @@ const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const corsOptions = require("./config/cors");
+const supportRoutes = require("./routes/supportRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
 // Import routes
 const authRoutes = require("./routes/authRoutes");
@@ -61,6 +62,7 @@ const dailyProgressRoutes = require("./routes/dailyProgressRoutes");
 const adminAttendanceRoutes = require("./routes/adminAttendanceRoutes");
 const leaveRoutes = require("./routes/leaveRoutes");
 const adminLeaveRoutes = require("./routes/adminLeaveRoutes");
+const adminUserRoutes = require("./routes/adminUserRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 // General rate limiter for all API endpoints
 const apiLimiter = rateLimit({
@@ -109,6 +111,7 @@ app.use("/api/admin/attendance", adminAttendanceRoutes);
 app.use("/api/leaves", leaveRoutes);
 app.use("/api/admin/leaves", adminLeaveRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/support", supportRoutes);
 
 // CRM routes
 app.use("/api/crm", crmRoutes);
@@ -169,6 +172,8 @@ app.use("/api/dashboard", ...staff, dashboardRoutes);
 app.use("/api/header", ...staff, headerRoutes);
 // Inventory Products routes
 app.use("/api/inventory-products", inventoryProductRoutes);
+app.use("/api/admin/system-settings", require("./routes/systemSettingsRoutes"));
+app.use("/api/admin", adminUserRoutes);
 module.exports = app;
 
 

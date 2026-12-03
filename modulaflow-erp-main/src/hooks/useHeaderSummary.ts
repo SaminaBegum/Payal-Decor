@@ -1,14 +1,12 @@
 // src/hooks/useHeaderSummary.ts
 import { useCallback, useEffect, useState } from "react";
+import { getAuthToken } from "@/lib/auth";
 
 const API = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api";
 
-// ASSUMPTION: your login stores the JWT in localStorage under "token".
-// Change getToken() to match however your app actually stores it.
-const getToken = () => localStorage.getItem("token");
 
 async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = getToken();
+  const token = getAuthToken();
   const res = await fetch(`${API}/header${path}`, {
     ...options,
     headers: {
@@ -53,9 +51,35 @@ export function useHeaderSummary(pollMs = 60000) {
   }, []);
 
   useEffect(() => {
+    let id: ReturnType<typeof setInterval> | null = null;
+
+    const start = () => {
+      if (id === null) id = setInterval(refresh, pollMs);
+    };
+    const stop = () => {
+      if (id !== null) {
+        clearInterval(id);
+        id = null;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stop();
+      } else {
+        refresh();
+        start();
+      }
+    };
+
     refresh();
-    const id = setInterval(refresh, pollMs);
-    return () => clearInterval(id);
+    if (!document.hidden) start();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, [refresh, pollMs]);
 
   /* Notifications */
@@ -67,6 +91,19 @@ export function useHeaderSummary(pollMs = 60000) {
   const markAllNotificationsRead = async () => {
     setData((d) => ({ ...d, notifications: d.notifications.map((n) => ({ ...n, read: true })) }));
     await api("/notifications/read-all", { method: "POST" }).catch(refresh);
+  };
+
+  const deleteNotification = async (id: number) => {
+    setData((d) => ({ ...d, notifications: d.notifications.filter((n) => n.id !== id) }));
+    await api(`/notifications/${id}`, { method: "DELETE" }).catch(refresh);
+  };
+
+  const clearNotifications = async (scope: "all" | "read" = "all") => {
+    setData((d) => ({
+      ...d,
+      notifications: scope === "read" ? d.notifications.filter((n) => !n.read) : [],
+    }));
+    await api(`/notifications${scope === "read" ? "?scope=read" : ""}`, { method: "DELETE" }).catch(refresh);
   };
 
   /* Meetings */
@@ -88,11 +125,12 @@ export function useHeaderSummary(pollMs = 60000) {
     api(`/threads/${id}/read`, { method: "POST" }).catch(() => {});
   };
 
-  const sendMessage = async (text: string) => {
+  // sender "client" = staff logging what the client said on WhatsApp / phone
+  const sendMessage = async (text: string, sender: "user" | "client" = "user") => {
     if (activeThreadId === null) return;
     const saved = await api<any>(`/threads/${activeThreadId}/messages`, {
       method: "POST",
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, sender }),
     });
     setMessages((m) => [...m, saved]);
     refresh();
@@ -104,14 +142,39 @@ export function useHeaderSummary(pollMs = 60000) {
     threads: data.threads,
     messages,
     activeThreadId,
+    refresh,
     unreadNotifCount: data.notifications.filter((n) => !n.read).length,
     totalUnreadMessages: data.threads.reduce((s, t) => s + (t.unreadCount ?? 0), 0),
     markNotificationRead,
     markAllNotificationsRead,
+    deleteNotification,
+    clearNotifications,
     addMeeting,
     updateMeetingStatus,
     openThread,
     closeThread: () => setActiveThreadId(null),
     sendMessage,
   };
+}
+
+/**
+ * Call from the CRM: finds or creates the chat thread for a lead,
+ * then asks the header to open it (HeaderActions listens for this event).
+ */
+export async function openChatForLead(lead: {
+  id: string;
+  businessName: string;
+  category?: string;
+  primaryPhone?: string;
+}) {
+  const { id } = await api<{ id: number }>("/threads/ensure", {
+    method: "POST",
+    body: JSON.stringify({
+      leadId: lead.id,
+      clientName: lead.businessName,
+      clientCompany: lead.category || "",
+      phone: lead.primaryPhone || "",
+    }),
+  });
+  window.dispatchEvent(new CustomEvent("open-client-chat", { detail: { threadId: id } }));
 }

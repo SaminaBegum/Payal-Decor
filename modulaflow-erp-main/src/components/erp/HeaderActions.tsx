@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { getAuthToken } from "@/lib/auth";
 import {
   Bell,
   Calendar,
@@ -18,6 +20,8 @@ import {
   Truck,
   Phone,
   Sparkles,
+  Trash2,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -80,6 +84,8 @@ export interface ConversationThread {
   unreadCount: number;
   lastMessage: string;
   lastAt: string | null;
+  phone?: string;
+  leadId?: string | null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -118,6 +124,13 @@ const fmtMeetingTime = (m: ClientMeeting) =>
 /* HeaderActions: Calendar, Notifications, Messages (live API data)    */
 /* ------------------------------------------------------------------ */
 
+const waLink = (phone: string, text: string) => {
+  let n = phone.replace(/[^0-9]/g, "").replace(/^0+/, "");
+  if (!n) return "";
+  if (n.length === 10) n = `91${n}`;
+  return `https://wa.me/${n}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+};
+
 export function HeaderActions({
   calendarOpenOverride,
   onCalendarOpenChange,
@@ -131,15 +144,18 @@ export function HeaderActions({
     threads,
     messages,
     activeThreadId,
-    unreadNotifCount,
+    unreadNotifCount: headerUnreadNotifCount,
     totalUnreadMessages,
     markNotificationRead,
     markAllNotificationsRead,
+    deleteNotification,
+    clearNotifications,
     addMeeting,
     updateMeetingStatus,
     openThread,
     closeThread,
     sendMessage,
+    refresh,
   } = useHeaderSummary();
 
   // Calendar open state (controlled or internal)
@@ -169,6 +185,19 @@ export function HeaderActions({
 
   const [replyInput, setReplyInput] = useState("");
   const [sending, setSending] = useState(false);
+  const [logAsClient, setLogAsClient] = useState(false);
+
+  // CRM "chat" button fires this event to open a lead's thread
+  useEffect(() => {
+    const handler = async (e: Event) => {
+      const threadId = (e as CustomEvent<{ threadId: number }>).detail?.threadId;
+      if (!threadId) return;
+      await refresh();
+      await openThread(threadId);
+    };
+    window.addEventListener("open-client-chat", handler);
+    return () => window.removeEventListener("open-client-chat", handler);
+  }, [refresh, openThread]);
 
   // Auto-scroll chat to the newest message
   const chatEndRef = useRef<HTMLDivElement>(null);
@@ -187,7 +216,7 @@ export function HeaderActions({
   const handleNotificationClick = (n: AppNotification) => {
     if (!n.read) markNotificationRead(n.id);
     if (n.category === "meeting") setCalendarOpen(true);
-    // TODO: for other categories, navigate to n.actionUrl with your router
+    else if (n.actionUrl) navigate(n.actionUrl);
   };
 
   const handleAddMeeting = async (e: React.FormEvent) => {
@@ -240,7 +269,7 @@ export function HeaderActions({
 
     setSending(true);
     try {
-      await sendMessage(text);
+      await sendMessage(text, logAsClient ? "client" : "user");
       setReplyInput("");
     } catch (err) {
       alert(err instanceof Error ? err.message : "Failed to send message");
@@ -251,6 +280,51 @@ export function HeaderActions({
 
   const activeThread = threads.find((t: ConversationThread) => t.id === activeThreadId);
 
+  // WhatsApp link with the typed reply prefilled; clicking also saves it as a staff message
+  const waHref =
+    activeThread?.phone && replyInput.trim() ? waLink(activeThread.phone, replyInput.trim()) : "";
+
+  const handleWhatsAppSend = () => {
+    const text = replyInput.trim();
+    if (!text) return;
+    sendMessage(text, "user").catch(() => { });
+    setReplyInput("");
+  };
+
+  // Employee portal: bell shows the employee's own unread count
+  const routeLoc = useLocation();
+  const navigate = useNavigate();
+  const isEmployee = routeLoc.pathname.startsWith("/employee");
+  const [employeeUnread, setEmployeeUnread] = useState(0);
+  const unreadNotifCount = isEmployee ? employeeUnread : headerUnreadNotifCount;
+
+  useEffect(() => {
+    if (!isEmployee) return;
+    const apiBase = (import.meta.env.VITE_API_URL || "http://localhost:5000/api").replace(/\/+$/, "");
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const token = getAuthToken();
+        if (!token) return;
+        const res = await fetch(`${apiBase}/notifications/unread-count`, {
+          headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!cancelled && data.success) setEmployeeUnread(Number(data.unreadCount) || 0);
+      } catch {
+        /* ignore */
+      }
+    };
+    load();
+    const timer = window.setInterval(load, 30000);
+    window.addEventListener("employee-notifications-changed", load);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("employee-notifications-changed", load);
+    };
+  }, [isEmployee, routeLoc.pathname]);
+
   return (
     <>
       <div className="flex items-center gap-1">
@@ -260,7 +334,7 @@ export function HeaderActions({
         <Popover>
           <PopoverTrigger asChild>
             <button
-              title="Notifications"
+              title="Notifications" onClick={isEmployee ? (e) => { e.preventDefault(); navigate("/employee-notifications"); } : undefined}
               className="relative rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer focus:outline-none"
             >
               <Bell className="size-5" />
@@ -286,15 +360,30 @@ export function HeaderActions({
                   </span>
                 )}
               </div>
-              {unreadNotifCount > 0 && (
-                <button
-                  onClick={() => markAllNotificationsRead()}
-                  className="flex items-center gap-1 text-[11px] font-medium text-primary hover:underline cursor-pointer"
-                >
-                  <CheckCheck className="size-3" />
-                  Mark all read
-                </button>
-              )}
+              <div className="flex items-center gap-3">
+                {unreadNotifCount > 0 && (
+                  <button
+                    onClick={() => markAllNotificationsRead()}
+                    className="flex items-center gap-1 text-[11px] font-medium text-primary hover:underline cursor-pointer"
+                  >
+                    <CheckCheck className="size-3" />
+                    Mark all read
+                  </button>
+                )}
+                {notifications.length > 0 && (
+                  <button
+                    onClick={() => {
+                      if (window.confirm("Delete all notifications? This removes them for everyone.")) {
+                        clearNotifications("all");
+                      }
+                    }}
+                    className="flex items-center gap-1 text-[11px] font-medium text-destructive hover:underline cursor-pointer"
+                  >
+                    <Trash2 className="size-3" />
+                    Clear all
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="max-h-[360px] overflow-y-auto divide-y divide-border/60">
@@ -337,9 +426,22 @@ export function HeaderActions({
                         >
                           {notif.title}
                         </p>
-                        <span className="shrink-0 text-[10px] text-muted-foreground">
-                          {timeAgo(notif.createdAt)}
-                        </span>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <span className="text-[10px] text-muted-foreground">
+                            {timeAgo(notif.createdAt)}
+                          </span>
+                          <button
+                            type="button"
+                            title="Delete notification"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              deleteNotification(notif.id);
+                            }}
+                            className="rounded p-0.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
+                          >
+                            <X className="size-3" />
+                          </button>
+                        </div>
                       </div>
                       <p className="mt-1 text-[11px] text-muted-foreground line-clamp-2">{notif.message}</p>
                       {notif.actionText && (
@@ -806,20 +908,47 @@ export function HeaderActions({
             </div>
 
             {/* Chat Input */}
-            <form onSubmit={handleSendReply} className="flex items-center gap-2 border-t border-border p-3 bg-card">
-              <input
-                placeholder={`Reply to ${activeThread.clientName}...`}
-                value={replyInput}
-                onChange={(e) => setReplyInput(e.target.value)}
-                className="flex-1 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs outline-none focus:border-primary focus:bg-card"
-              />
-              <button
-                type="submit"
-                disabled={!replyInput.trim() || sending}
-                className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground shadow-xs disabled:opacity-50 hover:bg-primary/90 transition-colors cursor-pointer"
-              >
-                <Send className="size-4" />
-              </button>
+            <form onSubmit={handleSendReply} className="space-y-2 border-t border-border p-3 bg-card">
+              <div className="flex items-center gap-2">
+                <input
+                  placeholder={
+                    logAsClient
+                      ? `Paste what ${activeThread.clientName} said...`
+                      : `Reply to ${activeThread.clientName}...`
+                  }
+                  value={replyInput}
+                  onChange={(e) => setReplyInput(e.target.value)}
+                  className="flex-1 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs outline-none focus:border-primary focus:bg-card"
+                />
+                {!logAsClient && waHref && (
+                  <a
+                    href={waHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={handleWhatsAppSend}
+                    title="Send this reply on WhatsApp (and save it here)"
+                    className="grid size-8 place-items-center rounded-lg bg-green-600 text-white shadow-xs hover:bg-green-700 transition-colors"
+                  >
+                    <MessageSquare className="size-4" />
+                  </a>
+                )}
+                <button
+                  type="submit"
+                  disabled={!replyInput.trim() || sending}
+                  title={logAsClient ? "Save client's reply" : "Save message in this chat only"}
+                  className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground shadow-xs disabled:opacity-50 hover:bg-primary/90 transition-colors cursor-pointer"
+                >
+                  <Send className="size-4" />
+                </button>
+              </div>
+              <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={logAsClient}
+                  onChange={(e) => setLogAsClient(e.target.checked)}
+                />
+                Log as client's reply (what they said on WhatsApp or a call)
+              </label>
             </form>
           </DialogContent>
         </Dialog>

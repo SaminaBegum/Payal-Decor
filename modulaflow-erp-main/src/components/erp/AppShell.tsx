@@ -1,3 +1,4 @@
+﻿import { ADMIN_API, adminFetch } from "@/lib/adminApi";
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -7,6 +8,7 @@ import {
   FileText,
   ShoppingCart,
   ClipboardList,
+  LifeBuoy,
   Factory,
   Boxes,
   ShoppingBag,
@@ -17,7 +19,6 @@ import {
   BookOpen,
   BarChart3,
   Settings,
-  Search,
   ChevronDown,
   Menu,
   CheckSquare,
@@ -28,10 +29,12 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import "@/i18n";
 
+import { useEffect as useEffectMS, useState as useStateMS } from "react";
 import { cn } from "@/lib/utils";
 import { UserMenu } from "@/components/UserMenu";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { HeaderActions } from "@/components/erp/HeaderActions";
+import { GlobalSearch } from "@/components/erp/GlobalSearch";
 
 interface NavItem {
   label: string;
@@ -44,6 +47,7 @@ const NAV: NavItem[] = [
   { label: "Operations", icon: CheckSquare, to: "/operations" },
   { label: "Attendance", icon: CalendarDays, to: "/admin/attendance" },
   { label: "Leaves", icon: ClipboardList, to: "/admin/leaves" },
+  { label: "Support Tickets", icon: LifeBuoy, to: "/admin/support" },
   { label: "CRM", icon: Users, to: "/crm" },
   { label: "Projects", icon: FolderKanban, to: "/projects" },
   { label: "Estimation & BOQ", icon: Calculator, to: "/estimation" },
@@ -64,15 +68,54 @@ const NAV: NavItem[] = [
   { label: "Admin", icon: Settings, to: "/admin" },
 ];
 
-function Sidebar({ open }: { open: boolean }) {
+// Only pages that really exist are searchable
+const SEARCH_ITEMS = NAV.flatMap((n) =>
+  n.to ? [{ label: n.label, icon: n.icon, to: n.to }] : [],
+);
+
+function Sidebar({
+  open,
+  collapsed,
+  onNavigate,
+}: {
+  open: boolean;
+  collapsed: boolean;
+  onNavigate: () => void;
+}) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+
+  const [hiddenModules, setHiddenModules] = useStateMS<string[]>([]);
+
+  useEffectMS(() => {
+    const loadHidden = async () => {
+      try {
+        const token =
+          localStorage.getItem("token") ??
+          localStorage.getItem("authToken") ??
+          localStorage.getItem("accessToken");
+        const res = await adminFetch(ADMIN_API + "/module-settings", {
+          headers: token ? { Authorization: "Bearer " + token } : {},
+        });
+        if (!res.ok) return;
+        const list: { name: string; enabled: boolean }[] = await res.json();
+        setHiddenModules(list.filter((m) => !m.enabled).map((m) => m.name));
+      } catch {
+        // request failed: sidebar stays unchanged
+      }
+    };
+    loadHidden();
+    window.addEventListener("modules-changed", loadHidden);
+    return () => window.removeEventListener("modules-changed", loadHidden);
+  }, []);
 
   return (
     <aside
       className={cn(
-        "fixed inset-y-0 left-0 z-40 flex w-60 flex-col bg-sidebar text-sidebar-foreground transition-transform lg:translate-x-0",
+        "fixed inset-y-0 left-0 z-40 flex w-60 flex-col bg-sidebar text-sidebar-foreground transition-transform duration-200",
+        // Mobile: slides in as a drawer. Desktop: visible unless collapsed.
         open ? "translate-x-0" : "-translate-x-full",
+        collapsed ? "lg:-translate-x-full" : "lg:translate-x-0",
       )}
     >
       <div className="flex items-center gap-3 border-b border-sidebar-border px-5 py-4">
@@ -94,8 +137,10 @@ function Sidebar({ open }: { open: boolean }) {
         </p>
 
         <ul className="space-y-0.5">
-          {NAV.map((item) => {
-            const active = item.to === pathname || Boolean(item.to && item.to !== "/" && pathname.startsWith(`${item.to}/`));
+          {NAV.filter((item) => !hiddenModules.includes(item.label)).map((item) => {
+            const active =
+              item.to === pathname ||
+              Boolean(item.to && item.to !== "/" && pathname.startsWith(`${item.to}/`));
 
             const content = (
               <>
@@ -121,6 +166,7 @@ function Sidebar({ open }: { open: boolean }) {
                 {item.to ? (
                   <Link
                     to={item.to}
+                    onClick={onNavigate}
                     className={cn(
                       base,
                       active
@@ -131,12 +177,7 @@ function Sidebar({ open }: { open: boolean }) {
                     {content}
                   </Link>
                 ) : (
-                  <span
-                    className={cn(
-                      base,
-                      "cursor-not-allowed text-sidebar-foreground/45",
-                    )}
-                  >
+                  <span className={cn(base, "cursor-not-allowed text-sidebar-foreground/45")}>
                     {content}
                   </span>
                 )}
@@ -147,14 +188,14 @@ function Sidebar({ open }: { open: boolean }) {
       </nav>
 
       <div className="border-t border-sidebar-border px-5 py-4 text-xs text-sidebar-foreground/60">
-        <p className="font-semibold tracking-wide text-sidebar-foreground/80">
-          PAYAL DECOR ERP
-        </p>
+        <p className="font-semibold tracking-wide text-sidebar-foreground/80">PAYAL DECOR ERP</p>
         <p>v1.0.0</p>
       </div>
     </aside>
   );
 }
+
+const COLLAPSE_KEY = "erp-sidebar-collapsed";
 
 export function AppShell({
   title = "",
@@ -164,11 +205,32 @@ export function AppShell({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false); // mobile drawer
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(COLLAPSE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }); // desktop sidebar
+
+  const toggleMenu = () => {
+    if (window.matchMedia("(min-width: 1024px)").matches) {
+      const next = !collapsed;
+      setCollapsed(next);
+      try {
+        localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0");
+      } catch {
+        /* storage unavailable: still works for this session */
+      }
+    } else {
+      setOpen((v) => !v);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background">
-      <Sidebar open={open} />
+      <Sidebar open={open} collapsed={collapsed} onNavigate={() => setOpen(false)} />
 
       {open && (
         <button
@@ -178,11 +240,12 @@ export function AppShell({
         />
       )}
 
-      <div className="lg:pl-60">
+      <div className={cn("transition-[padding] duration-200", collapsed ? "lg:pl-0" : "lg:pl-60")}>
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-card px-4 lg:px-6">
           <button
-            onClick={() => setOpen((v) => !v)}
+            onClick={toggleMenu}
             aria-label="Toggle navigation"
+            title="Show / hide menu"
             className="rounded-md p-2 text-muted-foreground hover:bg-muted"
           >
             <Menu className="size-5" />
@@ -192,21 +255,9 @@ export function AppShell({
             {t(`nav.${title}`, { defaultValue: title })}
           </h1>
 
-          <div className="mx-auto hidden w-full max-w-md items-center gap-2 rounded-lg border border-border bg-muted/60 px-3 py-2 text-sm text-muted-foreground md:flex">
-            <Search className="size-4" />
-
-            <input
-              placeholder={t("search", { defaultValue: "Search anything..." })}
-              className="w-full bg-transparent outline-none placeholder:text-muted-foreground"
-            />
-
-            <kbd className="rounded border border-border bg-card px-1.5 py-0.5 text-[10px]">
-              Ctrl + K
-            </kbd>
-          </div>
+          <GlobalSearch items={SEARCH_ITEMS} />
 
           <div className="ml-auto flex items-center gap-2">
-            {/* Interactive Working Notification, Calendar & Message Icons */}
             <HeaderActions />
 
             <LanguageSwitcher />
