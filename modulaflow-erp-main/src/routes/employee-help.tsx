@@ -1,10 +1,12 @@
-﻿import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   CheckCircle2,
   ChevronDown,
   Loader2,
   Mail,
+  MessageSquare,
   Send,
   RefreshCw,
 } from "lucide-react";
@@ -24,10 +26,19 @@ type Ticket = {
   description: string;
   status: string;
   created_at: string;
+  reply_count?: number;
+};
+
+type Reply = {
+  id: number;
+  is_admin: boolean;
+  message: string;
+  created_at: string;
 };
 
 const CATEGORIES = ["General", "Login / Account", "Attendance", "Leaves", "Tasks / Projects", "Other"];
 const PRIORITIES = ["Low", "Medium", "High"];
+const STATUS_TABS = ["All", "Open", "In Progress", "Resolved", "Closed"];
 
 const FAQS = [
   {
@@ -75,6 +86,13 @@ export default function EmployeeHelp() {
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
 
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [replies, setReplies] = useState<Reply[]>([]);
+  const [repliesLoading, setRepliesLoading] = useState(false);
+  const [replyText, setReplyText] = useState("");
+  const [replyBusy, setReplyBusy] = useState(false);
+
   const apiRequest = useCallback(async (endpoint: string, options: RequestInit = {}) => {
     const token = getAuthToken();
     if (!token) throw new Error("Your session has expired. Please log in again.");
@@ -96,22 +114,85 @@ export default function EmployeeHelp() {
     return data;
   }, []);
 
-  const loadTickets = useCallback(async () => {
+  const loadTickets = useCallback(async (showSpinner = true) => {
     try {
-      setLoading(true);
+      if (showSpinner) setLoading(true);
       setError("");
       const data = await apiRequest("/support/tickets");
       setTickets(data.data || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load tickets");
     } finally {
-      setLoading(false);
+      if (showSpinner) setLoading(false);
     }
   }, [apiRequest]);
 
   useEffect(() => {
     loadTickets();
   }, [loadTickets]);
+
+  const loadReplies = useCallback(async (id: number) => {
+    try {
+      setRepliesLoading(true);
+      const data = await apiRequest(`/support/tickets/${id}`);
+      setReplies(data.data?.replies || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load conversation");
+    } finally {
+      setRepliesLoading(false);
+    }
+  }, [apiRequest]);
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  const ticketParam = Number(searchParams.get("ticket")) || null;
+
+  // Opened from a notification: /employee-help?ticket=3 -> open that ticket
+  useEffect(() => {
+    if (!ticketParam || loading) return;
+    if (!tickets.some((t) => t.id === ticketParam)) return;
+    setStatusFilter("All");
+    setOpenId(ticketParam);
+    setReplies([]);
+    setReplyText("");
+    loadReplies(ticketParam);
+    setSearchParams({}, { replace: true });
+    window.setTimeout(() => {
+      document.getElementById(`ticket-${ticketParam}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 200);
+  }, [ticketParam, loading, tickets, loadReplies, setSearchParams]);
+
+  const toggleTicket = (id: number) => {
+    if (openId === id) {
+      setOpenId(null);
+      return;
+    }
+    setOpenId(id);
+    setReplies([]);
+    setReplyText("");
+    loadReplies(id);
+  };
+
+  const sendReply = async (id: number) => {
+    if (!replyText.trim()) {
+      setError("Please type a message before sending.");
+      return;
+    }
+    try {
+      setReplyBusy(true);
+      setError("");
+      await apiRequest(`/support/tickets/${id}/replies`, {
+        method: "POST",
+        body: JSON.stringify({ message: replyText }),
+      });
+      setReplyText("");
+      await loadReplies(id);
+      await loadTickets(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to send reply");
+    } finally {
+      setReplyBusy(false);
+    }
+  };
 
   const submitTicket = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -129,7 +210,8 @@ export default function EmployeeHelp() {
         method: "POST",
         body: JSON.stringify({ category, priority, subject, description }),
       });
-      setSuccess(data.message || "Ticket submitted.");
+      const newId = data.data?.id;
+      setSuccess(newId ? `Ticket #${newId} submitted.` : data.message || "Ticket submitted.");
       setSubject("");
       setDescription("");
       setPriority("Medium");
@@ -141,6 +223,12 @@ export default function EmployeeHelp() {
       setBusy(false);
     }
   };
+
+  const countFor = (tab: string) =>
+    tab === "All" ? tickets.length : tickets.filter((t) => t.status === tab).length;
+
+  const visibleTickets =
+    statusFilter === "All" ? tickets : tickets.filter((t) => t.status === statusFilter);
 
   const inputClass =
     "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30";
@@ -257,12 +345,29 @@ export default function EmployeeHelp() {
             <h2 className="text-lg font-semibold">My tickets</h2>
             <button
               type="button"
-              onClick={loadTickets}
+              onClick={() => loadTickets()}
               className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted"
             >
               <RefreshCw className="size-4" />
               Refresh
             </button>
+          </div>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            {STATUS_TABS.map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setStatusFilter(tab)}
+                className={`rounded-full border px-3 py-1 text-xs font-medium ${
+                  statusFilter === tab
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border hover:bg-muted"
+                }`}
+              >
+                {tab} ({countFor(tab)})
+              </button>
+            ))}
           </div>
 
           {loading ? (
@@ -271,10 +376,12 @@ export default function EmployeeHelp() {
             </div>
           ) : tickets.length === 0 ? (
             <p className="mt-4 text-sm text-muted-foreground">You have not raised any tickets yet.</p>
+          ) : visibleTickets.length === 0 ? (
+            <p className="mt-4 text-sm text-muted-foreground">No tickets with status "{statusFilter}".</p>
           ) : (
             <ul className="mt-4 space-y-3">
-              {tickets.map((t) => (
-                <li key={t.id} className="rounded-xl border border-border p-4">
+              {visibleTickets.map((t) => (
+                <li key={t.id} id={`ticket-${t.id}`} className="rounded-xl border border-border p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-semibold">#{t.id} {t.subject}</p>
                     <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${statusClass(t.status)}`}>
@@ -282,9 +389,70 @@ export default function EmployeeHelp() {
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {t.category} · {t.priority} priority · {formatDate(t.created_at)}
+                    {t.category} {"\u00B7"} {t.priority} priority {"\u00B7"} {formatDate(t.created_at)}
                   </p>
                   <p className="mt-2 whitespace-pre-wrap text-sm">{t.description}</p>
+
+                  <button
+                    type="button"
+                    onClick={() => toggleTicket(t.id)}
+                    className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary"
+                  >
+                    <MessageSquare className="size-4" />
+                    {openId === t.id ? "Hide conversation" : `Conversation (${t.reply_count ?? 0})`}
+                  </button>
+
+                  {openId === t.id && (
+                    <div className="mt-3 space-y-3 border-t border-border pt-3">
+                      {repliesLoading ? (
+                        <div className="flex justify-center py-2">
+                          <Loader2 className="size-4 animate-spin text-muted-foreground" />
+                        </div>
+                      ) : replies.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">
+                          No replies yet. Our team will respond here.
+                        </p>
+                      ) : (
+                        replies.map((r) => (
+                          <div key={r.id} className={`flex ${r.is_admin ? "justify-start" : "justify-end"}`}>
+                            <div
+                              className={`max-w-[85%] rounded-xl px-3 py-2 text-sm ${
+                                r.is_admin ? "bg-muted" : "bg-primary/10"
+                              }`}
+                            >
+                              <p className="text-xs font-medium text-muted-foreground">
+                                {r.is_admin ? "Support team" : "You"} {"\u00B7"} {formatDate(r.created_at)}
+                              </p>
+                              <p className="mt-1 whitespace-pre-wrap">{r.message}</p>
+                            </div>
+                          </div>
+                        ))
+                      )}
+
+                      {t.status === "Closed" ? (
+                        <p className="text-xs text-muted-foreground">This ticket is closed.</p>
+                      ) : (
+                        <div className="space-y-2">
+                          <textarea
+                            className={inputClass}
+                            rows={3}
+                            value={replyText}
+                            onChange={(e) => setReplyText(e.target.value)}
+                            placeholder="Write a reply"
+                          />
+                          <button
+                            type="button"
+                            disabled={replyBusy}
+                            onClick={() => sendReply(t.id)}
+                            className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-60"
+                          >
+                            {replyBusy ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                            Send reply
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
