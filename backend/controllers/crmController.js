@@ -11,7 +11,6 @@ const getLeads = async (req, res) => {
     const filters = {
       search: q.search,
       locality: q.locality,
-      genderType: q.categoryType || q.targetGroup || q["gender" + "Type"],
       source: q.source,
       status: q.status,
       limit: q.limit,
@@ -144,6 +143,46 @@ const updateLead = async (req, res) => {
 };
 
 /**
+ * PATCH /api/crm/leads/:id/status and /api/crm/:id/status
+ * Update only status and leadStatus
+ */
+const updateLeadStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const statusValue = req.body?.leadStatus || req.body?.status;
+
+    if (!statusValue || !String(statusValue).trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Status value is required",
+      });
+    }
+
+    const updatedLead = await crmService.updateLeadStatus(id, statusValue);
+    if (!updatedLead) {
+      return res.status(404).json({
+        success: false,
+        message: `CRM lead with ID "${id}" not found`,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "CRM lead status updated successfully",
+      data: updatedLead,
+      lead: updatedLead,
+    });
+  } catch (error) {
+    console.error("Error in updateLeadStatus (%s):", req.params.id, error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update CRM lead status",
+      error: error.message,
+    });
+  }
+};
+
+/**
  * DELETE /api/crm/leads/:id and /api/crm/:id
  
  */
@@ -209,6 +248,7 @@ module.exports = {
   getLeadById,
   createLead,
   updateLead,
+  updateLeadStatus,
   deleteLead,
   syncLeads,
 };

@@ -44,6 +44,23 @@ const markAllNotificationsRead = async () => {
   await pool.query("UPDATE public.notifications SET read = TRUE WHERE read = FALSE");
 };
 
+const deleteNotification = async (id) => {
+  const result = await pool.query(
+    "DELETE FROM public.notifications WHERE id = $1 RETURNING id",
+    [id]
+  );
+  return result.rowCount > 0;
+};
+
+// onlyRead = true removes just the read ones; false removes everything
+const clearNotifications = async (onlyRead = false) => {
+  await pool.query(
+    onlyRead
+      ? "DELETE FROM public.notifications WHERE read = TRUE"
+      : "DELETE FROM public.notifications"
+  );
+};
+
 /* --------------------------- MEETINGS ---------------------------- */
 
 const mapMeeting = (r) => ({
@@ -61,6 +78,7 @@ const mapMeeting = (r) => ({
   meetingLink: r.meeting_link || "",
   agenda: r.agenda || "",
   status: r.status,
+  leadId: r.lead_id || null,
 });
 
 const getMeetings = async () => {
@@ -77,8 +95,8 @@ const createMeeting = async (d) => {
   const result = await pool.query(
     `INSERT INTO public.client_meetings
       (title, client_name, client_company, client_role, phone, scheduled_at, end_at,
-       type, location, is_virtual, meeting_link, agenda)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+       type, location, is_virtual, meeting_link, agenda, lead_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
      RETURNING *`,
     [
       d.title,
@@ -93,6 +111,7 @@ const createMeeting = async (d) => {
       !!d.isVirtual,
       d.meetingLink || null,
       d.agenda || null,
+      d.leadId || null,
     ]
   );
   return mapMeeting(result.rows[0]);
@@ -110,7 +129,7 @@ const updateMeetingStatus = async (id, status) => {
 
 const getThreads = async () => {
   const result = await pool.query(
-    `SELECT t.id, t.client_name, t.client_company, t.avatar_color,
+    `SELECT t.id, t.client_name, t.client_company, t.avatar_color, t.phone, t.lead_id,
             COUNT(m.id) FILTER (WHERE m.sender = 'client' AND m.read = FALSE)::int AS unread_count,
             lm.text AS last_message, lm.created_at AS last_at
      FROM public.chat_threads t
@@ -127,6 +146,8 @@ const getThreads = async () => {
     clientName: r.client_name,
     clientCompany: r.client_company || "",
     avatarColor: r.avatar_color,
+    phone: r.phone || "",
+    leadId: r.lead_id || null,
     unreadCount: r.unread_count,
     lastMessage: r.last_message || "",
     lastAt: r.last_at,
@@ -146,14 +167,30 @@ const getMessages = async (threadId) => {
   }));
 };
 
-const createMessage = async (threadId, text) => {
+// sender: "user" = staff message, "client" = a client reply that staff logged
+const createMessage = async (threadId, text, sender = "user") => {
   const result = await pool.query(
     `INSERT INTO public.chat_messages (thread_id, sender, text, read)
-     VALUES ($1, 'user', $2, TRUE) RETURNING id, sender, text, created_at`,
-    [threadId, text]
+     VALUES ($1, $3, $2, TRUE) RETURNING id, sender, text, created_at`,
+    [threadId, text, sender === "client" ? "client" : "user"]
   );
   const r = result.rows[0];
   return { id: r.id, sender: r.sender, text: r.text, createdAt: r.created_at };
+};
+
+// Get or create the chat thread for a CRM lead
+const ensureThread = async ({ leadId, clientName, clientCompany, phone }) => {
+  const colors = ["bg-blue-600", "bg-purple-600", "bg-emerald-600", "bg-amber-600", "bg-rose-600", "bg-indigo-600"];
+  const color = colors[Math.floor(Math.random() * colors.length)];
+  const result = await pool.query(
+    `INSERT INTO public.chat_threads (client_name, client_company, avatar_color, lead_id, phone)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (lead_id) WHERE lead_id IS NOT NULL
+     DO UPDATE SET phone = COALESCE(NULLIF(EXCLUDED.phone, ''), public.chat_threads.phone)
+     RETURNING id`,
+    [clientName, clientCompany || null, color, String(leadId), phone || null]
+  );
+  return result.rows[0].id;
 };
 
 const markThreadRead = async (threadId) => {
@@ -168,11 +205,14 @@ module.exports = {
   createNotification,
   markNotificationRead,
   markAllNotificationsRead,
+  deleteNotification,
+  clearNotifications,
   getMeetings,
   createMeeting,
   updateMeetingStatus,
   getThreads,
   getMessages,
   createMessage,
+  ensureThread,
   markThreadRead,
 };

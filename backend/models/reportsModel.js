@@ -1054,8 +1054,8 @@ async function getProjectsReport(_filters = {}) {
   try {
     const projectsRes = await pool.query(`
       SELECT 
-        id, name, "customerName", status::text AS status, progress, value,
-        to_char("targetDate", 'YYYY-MM-DD') AS target_date
+        id, name, customer_name AS "customerName", status::text AS status, progress, value,
+        to_char(target_date, 'YYYY-MM-DD') AS target_date
       FROM public.projects
       ORDER BY "createdAt" DESC;
     `);
