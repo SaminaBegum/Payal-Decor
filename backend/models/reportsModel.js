@@ -560,47 +560,63 @@ async function getEstimationsReport(_filters = {}) {
 }
 
 /**
- * 6. CRM & Lead Enquiries Report
+ * 6. CRM & Lead Pipeline Report
  */
-async function getLeadsReport(_filters = {}) {
+async function getLeadsReport(filters = {}) {
+  const { timeRange, startDate, endDate } = filters;
+  const params = [];
+  const dateCond = buildDateCondition('"createdAt"::date', timeRange, startDate, endDate, params);
+  const whereClause = dateCond ? `WHERE ${dateCond}` : "";
+
   const [kpiRes, recordsRes] = await Promise.all([
-    pool.query(`
+    pool.query(
+      `
       SELECT 
         COUNT(*) AS total_leads,
-        COUNT(CASE WHEN LOWER(status) IN ('converted', 'won') THEN 1 END) AS converted_leads,
-        COUNT(CASE WHEN LOWER(status) IN ('new', 'enquiry') THEN 1 END) AS new_leads,
-        COUNT(CASE WHEN LOWER(status) IN ('follow-up', 'in progress', 'measurement') THEN 1 END) AS active_leads
-      FROM public."LeadEnquiry";
-    `),
-    pool.query(`
+        COUNT(CASE WHEN LOWER(COALESCE(NULLIF("leadStatus", ''), status, '')) IN ('converted', 'won') THEN 1 END) AS converted_leads,
+        COUNT(CASE WHEN LOWER(COALESCE(NULLIF("leadStatus", ''), status, '')) IN ('new', 'enquiry') THEN 1 END) AS new_leads,
+        COUNT(CASE WHEN LOWER(COALESCE(NULLIF("leadStatus", ''), status, '')) IN ('contacted', 'follow-up', 'in progress', 'pending', 'qualified', 'measurement') THEN 1 END) AS active_leads
+      FROM public.crm
+      ${whereClause};
+      `,
+      params
+    ),
+    pool.query(
+      `
       SELECT 
-        l.id,
-        l."customerName",
-        l."companyName",
-        l.phone,
-        l.email,
-        l.source,
-        l.requirement,
-        l.budget,
-        l.status,
-        l."createdAt"
-      FROM public."LeadEnquiry" l
-      ORDER BY l."createdAt" DESC;
-    `),
+        id,
+        source,
+        "businessName",
+        category,
+        "primaryPhone",
+        "secondaryEmail",
+        locality,
+        COALESCE(NULLIF("leadStatus", ''), status, 'New') AS effective_status,
+        requirements,
+        to_char("createdAt", 'YYYY-MM-DD') AS created_date
+      FROM public.crm
+      ${whereClause}
+      ORDER BY "createdAt" DESC, id DESC;
+      `,
+      params
+    ),
   ]);
 
   const kpis = kpiRes.rows[0] || {};
   const total = parseInt(kpis.total_leads || 0, 10);
   const converted = parseInt(kpis.converted_leads || 0, 10);
+  const active = parseInt(kpis.active_leads || 0, 10);
+  const newCount = parseInt(kpis.new_leads || 0, 10);
   const convRate = total > 0 ? Math.round((converted / total) * 100) : 0;
 
   return {
-    module: "leads",
+    module: "crm",
     title: "CRM & Lead Pipeline Report",
     description: "Client acquisition channels, enquiry stages, follow-up status, and conversion milestones.",
+    isInProgress: false,
     kpis: [
       {
-        label: "Total Enquiries",
+        label: "Total CRM Leads",
         value: total,
         change: "Lead pipeline volume",
         color: "blue"
@@ -612,28 +628,35 @@ async function getLeadsReport(_filters = {}) {
         color: "emerald"
       },
       {
-        label: "Active In Discussion",
-        value: kpis.active_leads || 0,
-        change: "Measurements & site visits",
+        label: "Active / Contacted",
+        value: active,
+        change: "Follow-ups & discussions",
         color: "amber"
       },
       {
         label: "New Leads",
-        value: kpis.new_leads || 0,
+        value: newCount,
         change: "Awaiting first response",
         color: "indigo"
       }
     ],
     records: recordsRes.rows.map((r) => ({
       id: r.id,
-      code: `LEAD-${r.id}`,
-      name: r.customerName,
-      secondary: r.companyName || r.requirement,
-      date: r.createdAt ? r.createdAt.toISOString().slice(0, 10) : "-",
-      status: r.status,
+      code: `CRM-${String(r.id).slice(0, 6).toUpperCase()}`,
+      name: r.businessName || "CRM Lead",
+      secondary: [
+        r.source ? `Source: ${r.source}` : null,
+        r.locality ? `Area: ${r.locality}` : null,
+        r.requirements || null,
+      ]
+        .filter(Boolean)
+        .join(" | ") || undefined,
+      category: r.category || "CRM",
+      date: r.created_date || "-",
+      status: r.effective_status || "New",
       source: r.source || "Direct",
-      contact: r.phone || r.email || "-",
-      amount: parseFloat(r.budget) || 0
+      contact: r.primaryPhone || r.secondaryEmail || "-",
+      amount: 0
     }))
   };
 }
@@ -1340,33 +1363,43 @@ async function getWorkOrdersReport(_filters = {}) {
 /**
  * Inventory module report
  */
-async function getInventoryReport(_filters = {}) {
+async function getInventoryReport(filters = {}) {
   try {
+    const { timeRange, startDate, endDate } = filters;
+    const params = [];
+    const dateCond = buildDateCondition('"createdAt"::date', timeRange, startDate, endDate, params);
+    const whereClause = dateCond ? `WHERE ${dateCond}` : "";
+
     const [kpiRes, itemsRes] = await Promise.all([
-      pool.query(`
+      pool.query(
+        `
         SELECT 
           COUNT(*) AS total_items,
-          COUNT(DISTINCT category) AS total_categories,
+          COUNT(DISTINCT NULLIF(category, '')) AS total_categories,
           COALESCE(SUM(price), 0) AS total_catalog_value
-        FROM public."InventoryProduct";
-      `),
-      pool.query(`
+        FROM public.inventory_products
+        ${whereClause};
+        `,
+        params
+      ),
+      pool.query(
+        `
         SELECT 
-          id, "srNo", "itemName", dimension, price, category
-        FROM public."InventoryProduct"
-        ORDER BY id DESC
-        LIMIT 100;
-      `),
+          id, "srNo", "itemName", dimension, price::float8 AS price, category,
+          to_char("createdAt", 'YYYY-MM-DD') AS created_date
+        FROM public.inventory_products
+        ${whereClause}
+        ORDER BY "createdAt" DESC, "srNo" ASC
+        LIMIT 200;
+        `,
+        params
+      ),
     ]);
 
     const kpi = kpiRes.rows[0] || {};
     const total = parseInt(kpi.total_items || 0, 10);
     const catCount = parseInt(kpi.total_categories || 0, 10);
     const totalVal = parseFloat(kpi.total_catalog_value || 0);
-
-    if (total === 0) {
-      return getInProgressModuleReport("inventory", "Inventory");
-    }
 
     return {
       module: "inventory",
@@ -1377,7 +1410,7 @@ async function getInventoryReport(_filters = {}) {
         { label: "Catalog SKUs", value: total, change: `${catCount} material categories`, color: "blue" },
         { label: "Material Categories", value: catCount, change: "Active SKU groups", color: "purple" },
         { label: "Total Unit Valuation", value: `₹${Math.round(totalVal).toLocaleString("en-IN")}`, change: "Catalog price sum", color: "emerald" },
-        { label: "Stock Health", value: "Healthy", change: "Zero stock-outs reported", color: "amber" }
+        { label: "Stock Health", value: total > 0 ? "Healthy" : "Empty", change: total > 0 ? "Active inventory catalog" : "No matching SKUs", color: "amber" }
       ],
       records: itemsRes.rows.map((it) => ({
         id: it.id,
@@ -1385,11 +1418,13 @@ async function getInventoryReport(_filters = {}) {
         name: it.itemName || "Inventory SKU",
         secondary: it.dimension ? `Dimension: ${it.dimension}` : undefined,
         category: it.category || "General",
+        date: it.created_date || "-",
         status: "In Stock",
         amount: parseFloat(it.price || 0)
       }))
     };
-  } catch {
+  } catch (error) {
+    console.error("Inventory report query error:", error);
     return getInProgressModuleReport("inventory", "Inventory");
   }
 }
@@ -1397,33 +1432,58 @@ async function getInventoryReport(_filters = {}) {
 /**
  * Dispatch & Delivery module report
  */
-async function getDispatchReport(_filters = {}) {
+async function getDispatchReport(filters = {}) {
   try {
+    const { timeRange, startDate, endDate } = filters;
+    const params = [];
+    const dateCond = buildDateCondition(
+      'COALESCE(dispatch_date, "dispatchDate"::date)',
+      timeRange,
+      startDate,
+      endDate,
+      params
+    );
+    const whereClause = dateCond ? `WHERE ${dateCond}` : "";
+
     const [kpiRes, dispatchRes] = await Promise.all([
-      pool.query(`
+      pool.query(
+        `
         SELECT 
           COUNT(*) AS total_dispatches,
           COUNT(CASE WHEN LOWER(status) IN ('delivered', 'completed') THEN 1 END) AS delivered_count,
-          COUNT(CASE WHEN LOWER(status) IN ('in transit', 'dispatched') THEN 1 END) AS in_transit_count
-        FROM public.dispatches;
-      `),
-      pool.query(`
-        SELECT 
-          id, "dispatchNo", "customerName", "projectName", transporter,
-          "challanNo", status,
-          to_char("dispatchDate", 'YYYY-MM-DD') AS dispatch_date,
-          to_char("expectedDelivery", 'YYYY-MM-DD') AS expected_date
+          COUNT(CASE WHEN LOWER(status) IN ('in transit', 'dispatched') THEN 1 END) AS in_transit_count,
+          COUNT(CASE WHEN LOWER(status) = 'pending' THEN 1 END) AS pending_count
         FROM public.dispatches
-        ORDER BY id DESC;
-      `),
+        ${whereClause};
+        `,
+        params
+      ),
+      pool.query(
+        `
+        SELECT 
+          id::text AS id,
+          dispatch_no AS "dispatchNo",
+          COALESCE(NULLIF(customer_name, ''), "customerName") AS "customerName",
+          COALESCE(NULLIF(project_name, ''), "projectName") AS "projectName",
+          transporter,
+          COALESCE(NULLIF(challan_no, ''), "challanNo") AS "challanNo",
+          COALESCE(NULLIF(vehicle_no, ''), "vehicleNo") AS "vehicleNo",
+          status,
+          to_char(COALESCE(dispatch_date, "dispatchDate"::date), 'YYYY-MM-DD') AS dispatch_date,
+          to_char(COALESCE(expected_delivery, "expectedDelivery"::date), 'YYYY-MM-DD') AS expected_date
+        FROM public.dispatches
+        ${whereClause}
+        ORDER BY COALESCE(dispatch_date, "dispatchDate"::date) DESC NULLS LAST, COALESCE(created_at, "createdAt") DESC, id DESC;
+        `,
+        params
+      ),
     ]);
 
     const kpi = kpiRes.rows[0] || {};
     const total = parseInt(kpi.total_dispatches || 0, 10);
-
-    if (total === 0) {
-      return getInProgressModuleReport("dispatch", "Dispatch & Delivery");
-    }
+    const deliveredCount = parseInt(kpi.delivered_count || 0, 10);
+    const inTransitCount = parseInt(kpi.in_transit_count || 0, 10);
+    const pendingCount = parseInt(kpi.pending_count || 0, 10);
 
     return {
       module: "dispatch",
@@ -1432,23 +1492,31 @@ async function getDispatchReport(_filters = {}) {
       isInProgress: false,
       kpis: [
         { label: "Total Shipments", value: total, change: "Outbound dispatches", color: "blue" },
-        { label: "Delivered to Site", value: parseInt(kpi.delivered_count || 0, 10), change: "Signed off by client", color: "emerald" },
-        { label: "In Transit", value: parseInt(kpi.in_transit_count || 0, 10), change: "On delivery vehicles", color: "amber" },
-        { label: "Logistics Accuracy", value: "100%", change: "Zero transit damage", color: "purple" }
+        { label: "Delivered to Site", value: deliveredCount, change: "Signed off by client", color: "emerald" },
+        { label: "In Transit / Dispatched", value: inTransitCount, change: "On delivery vehicles", color: "amber" },
+        { label: "Pending Dispatch", value: pendingCount, change: "Awaiting loading", color: "purple" }
       ],
       records: dispatchRes.rows.map((d) => ({
         id: d.id,
-        code: d.dispatchNo || `DISP-${d.id}`,
+        code: d.dispatchNo || `DISP-${String(d.id).slice(0, 6).toUpperCase()}`,
         name: d.customerName || "Site Delivery",
-        secondary: `Project: ${d.projectName || "General"} | Challan: ${d.challanNo || "-"}`,
+        secondary: [
+          d.projectName ? `Project: ${d.projectName}` : null,
+          d.challanNo ? `Challan: ${d.challanNo}` : null,
+          d.transporter ? `Transporter: ${d.transporter}` : null,
+          d.vehicleNo ? `Vehicle: ${d.vehicleNo}` : null,
+        ]
+          .filter(Boolean)
+          .join(" | ") || "General Logistics",
         category: "Logistics",
-        date: d.dispatch_date,
-        targetDate: d.expected_date,
-        status: d.status || "In Transit",
+        date: d.dispatch_date || "-",
+        targetDate: d.expected_date || undefined,
+        status: d.status || "Pending",
         amount: 0
       }))
     };
-  } catch {
+  } catch (error) {
+    console.error("Dispatch report query error:", error);
     return getInProgressModuleReport("dispatch", "Dispatch & Delivery");
   }
 }
@@ -1732,6 +1800,113 @@ async function getMastersReport(_filters = {}) {
   }
 }
 
+/**
+ * Admin governance & user access report
+ */
+async function getAdminReport(filters = {}) {
+  try {
+    const { timeRange, startDate, endDate } = filters;
+    const params = [];
+    const dateCond = buildDateCondition("created_at::date", timeRange, startDate, endDate, params);
+    const whereClause = dateCond ? `WHERE ${dateCond}` : "";
+
+    const safeCount = async (queryText) => {
+      try {
+        const res = await pool.query(queryText);
+        return parseInt(res.rows[0]?.cnt || 0, 10);
+      } catch {
+        return 0;
+      }
+    };
+
+    const [usersRes, modulesRes, openTickets, auditCount] = await Promise.all([
+      pool.query(
+        `
+        SELECT
+          id::text AS id,
+          full_name,
+          email,
+          role,
+          department,
+          is_active,
+          to_char(created_at, 'YYYY-MM-DD') AS created_date
+        FROM public.users
+        ${whereClause}
+        ORDER BY role ASC, LOWER(COALESCE(full_name, email)) ASC;
+        `,
+        params
+      ),
+      pool.query(`
+        SELECT
+          COUNT(*) AS total_modules,
+          COUNT(CASE WHEN is_enabled = TRUE THEN 1 END) AS enabled_modules
+        FROM public.erp_modules;
+      `).catch(() => ({ rows: [{ total_modules: 0, enabled_modules: 0 }] })),
+      safeCount(
+        "SELECT COUNT(*) AS cnt FROM public.support_tickets WHERE LOWER(status) IN ('open', 'in progress')"
+      ),
+      safeCount("SELECT COUNT(*) AS cnt FROM public.audit_logs"),
+    ]);
+
+    const users = usersRes.rows;
+    const totalUsers = users.length;
+    const activeUsers = users.filter((u) => u.is_active).length;
+    const adminCount = users.filter((u) => String(u.role).toLowerCase() === "admin").length;
+    const managerCount = users.filter((u) => String(u.role).toLowerCase() === "manager").length;
+    const empCount = users.filter((u) => String(u.role).toLowerCase() === "employee").length;
+
+    const modRow = modulesRes.rows[0] || {};
+    const totalMods = parseInt(modRow.total_modules || 0, 10);
+    const enabledMods = parseInt(modRow.enabled_modules || 0, 10);
+
+    return {
+      module: "admin",
+      title: "Admin Governance & Access Report",
+      description: "System users, role assignments, ERP module toggles, support tickets, and audit overview.",
+      isInProgress: false,
+      kpis: [
+        {
+          label: "Total System Users",
+          value: totalUsers,
+          change: `${activeUsers} active accounts`,
+          color: "blue"
+        },
+        {
+          label: "Role Distribution",
+          value: `${adminCount} / ${managerCount} / ${empCount}`,
+          change: "Admin / Manager / Employee",
+          color: "purple"
+        },
+        {
+          label: "Enabled ERP Modules",
+          value: `${enabledMods}/${totalMods}`,
+          change: "Active system modules",
+          color: "emerald"
+        },
+        {
+          label: "Open Support Tickets",
+          value: openTickets,
+          change: `${auditCount} audit events logged`,
+          color: "amber"
+        }
+      ],
+      records: users.map((u) => ({
+        id: u.id,
+        code: `USR-${String(u.id).slice(0, 6).toUpperCase()}`,
+        name: u.full_name || u.email || "User",
+        secondary: `Email: ${u.email || "-"} | Dept: ${u.department || "General"}`,
+        category: u.role || "User",
+        date: u.created_date || "-",
+        status: u.is_active ? "Active" : "Inactive",
+        amount: 0
+      }))
+    };
+  } catch (error) {
+    console.error("Admin report query error:", error);
+    return getInProgressModuleReport("admin", "Admin");
+  }
+}
+
 module.exports = {
   getExecutiveOverview,
   getPurchaseReport,
@@ -1739,6 +1914,7 @@ module.exports = {
   getQuotationsReport,
   getEstimationsReport,
   getLeadsReport,
+  getCrmReport: getLeadsReport,
   getProductionReport,
   getFinancialReport,
   getOperationsReport,
@@ -1750,5 +1926,6 @@ module.exports = {
   getInstallationReport,
   getInvoicingReport,
   getMastersReport,
+  getAdminReport,
   getInProgressModuleReport
 };
