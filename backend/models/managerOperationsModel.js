@@ -149,10 +149,88 @@ const getTaskByIdInDepartment = async (taskId, department) => {
 
   return result.rows[0] || null;
 };
+// Create a Manager task with a globally generated PD task ID.
+const createManagerTask = async (task) => {
+  const client = await pool.connect();
 
+  try {
+    await client.query("BEGIN");
+
+    // Serialize Manager task creation to prevent duplicate generated IDs.
+    await client.query("SELECT pg_advisory_xact_lock($1)", [520261204]);
+
+    const idResult = await client.query(`
+      SELECT COALESCE(
+        MAX(
+          CASE
+            WHEN UPPER(TRIM("taskId")) ~ '^PD-[0-9]+$'
+            THEN SUBSTRING(UPPER(TRIM("taskId")) FROM 4)::BIGINT
+          END
+        ),
+        0
+      ) AS highest_id
+      FROM public.operation_tasks
+    `);
+
+    const nextId = Number(idResult.rows[0].highest_id) + 1;
+    const taskId = `PD-${String(nextId).padStart(3, "0")}`;
+
+    const result = await client.query(
+      `
+        INSERT INTO public.operation_tasks (
+          id,
+          "taskId",
+          workstream,
+          "taskActivity",
+          priority,
+          employee,
+          "primaryResponsible",
+          "supportingRole",
+          "expectedDeliverable",
+          "targetDate",
+          status,
+          remarks,
+          others,
+          "createdAt",
+          "updatedAt"
+        )
+        VALUES (
+          gen_random_uuid(),
+          $1, $2, $3, $4, $5,
+          $6, $7, $8, $9, $10,
+          $11, $12, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+        )
+        RETURNING *
+      `,
+      [
+        taskId,
+        task.workstream,
+        task.taskActivity,
+        task.priority,
+        task.employee || null,
+        task.primaryResponsible,
+        task.supportingRole || null,
+        task.expectedDeliverable || null,
+        task.targetDate || null,
+        task.status,
+        task.remarks || null,
+        task.others || null,
+      ]
+    );
+
+    await client.query("COMMIT");
+    return result.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+};
 module.exports = {
   getManagerDepartment,
   getTasksByDepartment,
   findAssignableEmployee,
   getTaskByIdInDepartment,
+   createManagerTask,
 };

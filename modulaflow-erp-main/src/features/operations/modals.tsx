@@ -29,6 +29,8 @@ interface TaskFormModalProps {
   initial: TaskForm;
   editing: boolean;
   isAdmin: boolean;
+  canAssignEmployee?: boolean;
+  canEditTaskId?: boolean;
   sessionName: string;
   employees: Employee[];
   saving: boolean;
@@ -41,6 +43,8 @@ export function TaskFormModal({
   initial,
   editing,
   isAdmin,
+  canAssignEmployee = false,
+   canEditTaskId = true,
   sessionName,
   employees,
   saving,
@@ -68,9 +72,15 @@ export function TaskFormModal({
     >
       <form onSubmit={submit} className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Task ID">
-            <input className={inputClass} value={form.taskId} onChange={(e) => set("taskId", e.target.value)} placeholder="PD-001" />
-          </Field>
+         <Field label="Task ID">
+  <input
+    className={inputClass}
+    value={form.taskId}
+    readOnly={!canEditTaskId}
+    onChange={(e) => set("taskId", e.target.value)}
+    placeholder={canEditTaskId ? "PD-001" : "Generated automatically"}
+  />
+</Field>
           <Field label="Workstream">
             <input className={inputClass} list="workstream-options" value={form.workstream} onChange={(e) => set("workstream", e.target.value)} placeholder="Choose or type" />
             <datalist id="workstream-options">
@@ -95,7 +105,7 @@ export function TaskFormModal({
           </Field>
 
           <Field label="Assigned employee" required>
-            {isAdmin ? (
+           {isAdmin || canAssignEmployee ? (
               <select required className={inputClass} value={form.employee} onChange={(e) => set("employee", e.target.value)}>
                 {!active.some((e) => e.name === form.employee) && form.employee && (
                   <option value={form.employee}>{form.employee}</option>
