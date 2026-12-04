@@ -15,9 +15,9 @@ const ALLOWED_STATUSES = [
 const getDepartment = async (req) =>
   managerModel.getManagerDepartment(req.user.id);
 
-const validateTask = (task) => {
+const validateTask = (task, requireTaskId = true) => {
   const required = [
-    "taskId",
+    ...(requireTaskId ? ["taskId"] : []),
     "workstream",
     "taskActivity",
     "priority",
@@ -118,7 +118,7 @@ const createManagerTask = async (req, res) => {
     }
 
     const task = req.body || {};
-    const validationError = validateTask(task);
+    const validationError = validateTask(task, false);
 
     if (validationError) {
       return res.status(400).json({ success: false, message: validationError });
@@ -130,7 +130,7 @@ const createManagerTask = async (req, res) => {
       return res.status(403).json({ success: false, message: prepared.error });
     }
 
-    const savedTask = await operationsModel.createTask(prepared.task);
+    const savedTask = await managerModel.createManagerTask(prepared.task);
     await notifyEmployee({ ...savedTask, _department: department }, "created");
 
     return res.status(201).json({
@@ -138,14 +138,25 @@ const createManagerTask = async (req, res) => {
       message: "Department task created successfully.",
       task: savedTask,
     });
+
   } catch (error) {
     console.error("Manager create task error:", error);
+
+    if (error.code === "23505") {
+      return res.status(409).json({
+        success: false,
+        message: "Task ID conflict. Please try creating the task again.",
+      });
+    }
+
     return res.status(500).json({
       success: false,
       message: "Unable to create department task.",
     });
   }
 };
+
+
 
 const updateManagerTask = async (req, res) => {
   try {
@@ -183,10 +194,13 @@ const updateManagerTask = async (req, res) => {
       return res.status(403).json({ success: false, message: prepared.error });
     }
 
-    const savedTask = await operationsModel.updateTask(
-      req.params.id,
-      prepared.task
-    );
+   const savedTask = await operationsModel.updateTask(
+  req.params.id,
+  {
+    ...prepared.task,
+    taskId: existing.taskId,
+  }
+);
 
     if (!savedTask) {
       return res.status(404).json({

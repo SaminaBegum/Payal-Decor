@@ -64,6 +64,7 @@ import AdminLeavesPage from "./routes/admin-leaves";
 
 import ManagerDashboardPage from "./routes/manager-dashboard";
 import { ManagerPlaceholder } from "./routes/manager-placeholder";
+import ManagerTasksPage from "./routes/manager-tasks";
 
 function getRoleHome() {
   const role = getCurrentUser()?.role;
@@ -163,15 +164,10 @@ function AppRoutes() {
             path="/manager-dashboard"
             element={<ManagerDashboardPage />}
           />
-          <Route
-            path="/manager-tasks"
-            element={
-              <ManagerPlaceholder
-                title="Team Tasks"
-                description="Create, assign, and monitor tasks for employees in your department."
-              />
-            }
-          />
+         <Route
+  path="/manager-tasks"
+  element={<ManagerTasksPage />}
+/>
           <Route
             path="/manager-team"
             element={
