@@ -5,7 +5,13 @@ const API_BASE = (
   import.meta.env.VITE_API_URL || "http://localhost:5000/api"
 ).replace(/\/+$/, "");
 
-export type KpiKey = "sales" | "projects" | "quotations" | "invoices" | "outstanding";
+export type KpiKey =
+  | "sales"
+  | "projects"
+  | "quotations"
+  | "invoices"
+  | "outstanding"
+  | "leads";
 
 export interface DashboardKpi {
   key: KpiKey;
@@ -20,15 +26,18 @@ export interface DashboardData {
   kpis: DashboardKpi[];
   salesTrend: { month: string; sales: number }[];
   salesByCategory: { name: string; value: number; amount: number }[];
+  salesByCategorySubtitle?: string;
   topProjects: {
+    id?: string;
     name: string;
     customer: string;
-    status: "In Progress" | "Completed" | "Pending";
+    status: "In Progress" | "Completed" | "Pending" | "On Hold";
     progress: number;
     value: number;
   }[];
   inventorySummary: { item: string; qty: string; status: "Low Stock" | "In Stock" | null }[];
   outstandingInvoices: { no: string; customer: string; due: string | null; amount: number }[];
+  outstandingTotal?: number;
   activities: {
     id: string;
     kind: "quotation" | "production" | "invoice" | "payment" | "alert";
