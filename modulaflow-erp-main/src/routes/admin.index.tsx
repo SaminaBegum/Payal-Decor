@@ -295,14 +295,17 @@ function AdminPage() {
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
         {stats.map((s) => (
-          <div key={s.label} className={`rounded-2xl border p-5 shadow-sm ${s.card}`}>
-            <div className={`flex items-center justify-between text-sm font-medium ${s.labelColor}`}>
-              {s.label}
-              <s.icon className="h-4 w-4" />
+          <div
+            key={s.label}
+            className={`flex flex-col justify-between rounded-2xl border p-5 shadow-sm last:sm:col-span-2 last:md:col-span-3 last:lg:col-span-1 ${s.card}`}
+          >
+            <div className={`flex items-center justify-between gap-2 text-sm font-medium ${s.labelColor}`}>
+              <span>{s.label}</span>
+              <s.icon className="h-4 w-4 shrink-0" />
             </div>
-            <div className={`mt-3 text-3xl font-bold ${s.valueColor}`}>{s.value}</div>
+            <div className={`mt-3 text-3xl font-bold tabular ${s.valueColor}`}>{s.value}</div>
             <div className={`mt-1 text-xs ${s.noteColor}`}>{s.note}</div>
           </div>
         ))}
@@ -375,7 +378,7 @@ function AdminPage() {
           <div className="overflow-x-auto border-t">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b text-left text-sm text-muted-foreground">
+                <tr className="border-b text-left text-sm whitespace-nowrap text-muted-foreground">
                   <th className="px-6 py-4 font-medium">User</th>
                   <th className="px-6 py-4 font-medium">Role</th>
                   <th className="px-6 py-4 font-medium">Department</th>
