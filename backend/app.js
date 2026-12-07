@@ -1,4 +1,4 @@
-require("dotenv").config();
+﻿require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
@@ -69,7 +69,7 @@ const adminLeaveRoutes = require("./routes/adminLeaveRoutes");
 const adminUserRoutes = require("./routes/adminUserRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 const managerAttendanceRoutes = require("./routes/managerAttendanceRoutes");
-
+const managerLeaveRoutes = require("./routes/managerLeaveRoutes");
 // General rate limiter for all API endpoints
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -122,7 +122,7 @@ app.use("/api/admin/leaves", adminLeaveRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/support", supportRoutes);
 app.use("/api/manager/attendance", managerAttendanceRoutes);
-
+app.use("/api/manager/leaves", managerLeaveRoutes);
 
 // CRM routes
 app.use("/api/crm", crmRoutes);

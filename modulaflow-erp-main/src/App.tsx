@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+﻿import { useMemo } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -66,7 +66,7 @@ import ManagerDashboardPage from "./routes/manager-dashboard";
 import { ManagerPlaceholder } from "./routes/manager-placeholder";
 import ManagerTasksPage from "./routes/manager-tasks";
 import ManagerAttendancePage from "./routes/manager-attendance";
-
+import ManagerLeavesPage from "@/routes/manager-leaves";
 
 function getRoleHome() {
   const role = getCurrentUser()?.role;
@@ -190,15 +190,10 @@ function AppRoutes() {
             }
           />
           <Route path="/manager-attendance" element={<ManagerAttendancePage />} />
-          <Route
-            path="/manager-leaves"
-            element={
-              <ManagerPlaceholder
-                title="Leave Requests"
-                description="View leave applications submitted by employees in your department. Approval and rejection remain Admin-only."
-              />
-            }
-          />
+         <Route
+  path="/manager-leaves"
+  element={<ManagerLeavesPage />}
+/>
         </Route>
 
         {/* Admin-only portal and business modules */}
