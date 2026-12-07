@@ -12,6 +12,6 @@ const {
 router.use(authMiddleware, managerOnly);
 
 router.get("/", getManagerAttendanceOverview);
-router.get("/monthly", getManagerMonthlyAttendance);
+router.post("/monthly", getManagerMonthlyAttendance);
 
 module.exports = router;

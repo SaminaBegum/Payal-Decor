@@ -179,46 +179,52 @@ const [selectedEmployee, setSelectedEmployee] =
       setLoading(false);
     }
   }, [date, status]);
-const fetchMonthlyAttendance = useCallback(async () => {
-  try {
-    setMonthlyLoading(true);
-    setMonthlyError("");
 
-    const token = getAuthToken();
+  const fetchMonthlyAttendance = useCallback(async () => {
+    try {
+      setMonthlyLoading(true);
+      setMonthlyError("");
 
-    if (!token) {
-      throw new Error("Please log in again to view monthly attendance.");
-    }
+      const token = getAuthToken();
 
-    const response = await fetch(
-      `${API_BASE}/manager/attendance/monthly?month=${selectedMonth}`,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: "application/json",
-        },
+      if (!token) {
+        throw new Error("Please log in again to view monthly attendance.");
       }
-    );
 
-    const result: MonthlyAttendanceResponse = await response.json();
-
-    if (!response.ok || !result.success) {
-      throw new Error(
-        result.message || "Unable to load monthly attendance report."
+      const response = await fetch(
+        `${API_BASE}/manager/attendance/monthly`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "application/json",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            month: selectedMonth,
+          }),
+        }
       );
-    }
 
-    setMonthlyData(result);
-  } catch (err) {
-    setMonthlyError(
-      err instanceof Error
-        ? err.message
-        : "Unable to load monthly attendance report."
-    );
-  } finally {
-    setMonthlyLoading(false);
-  }
-}, [selectedMonth]);
+      const result: MonthlyAttendanceResponse = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.message || "Unable to load monthly attendance report."
+        );
+      }
+
+      setMonthlyData(result);
+    } catch (err) {
+      setMonthlyError(
+        err instanceof Error
+          ? err.message
+          : "Unable to load monthly attendance report."
+      );
+    } finally {
+      setMonthlyLoading(false);
+    }
+  }, [selectedMonth]);
   useEffect(() => {
     fetchAttendance();
   }, [fetchAttendance]);

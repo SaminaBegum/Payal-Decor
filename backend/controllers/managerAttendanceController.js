@@ -147,7 +147,7 @@ const getManagerAttendanceOverview = async (req, res) => {
 
 const getManagerMonthlyAttendance = async (req, res) => {
   try {
-    const { month, employeeId } = req.query;
+    const { month, employeeId } = req.body || {};
 
     const selectedMonth =
       month || new Date().toISOString().slice(0, 7);
