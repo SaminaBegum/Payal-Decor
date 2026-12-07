@@ -1,4 +1,4 @@
-﻿import { useMemo } from "react";
+import { useMemo } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -65,6 +65,8 @@ import AdminLeavesPage from "./routes/admin-leaves";
 import ManagerDashboardPage from "./routes/manager-dashboard";
 import { ManagerPlaceholder } from "./routes/manager-placeholder";
 import ManagerTasksPage from "./routes/manager-tasks";
+import ManagerAttendancePage from "./routes/manager-attendance";
+
 
 function getRoleHome() {
   const role = getCurrentUser()?.role;
@@ -168,6 +170,7 @@ function AppRoutes() {
   path="/manager-tasks"
   element={<ManagerTasksPage />}
 />
+
           <Route
             path="/manager-team"
             element={
@@ -186,15 +189,7 @@ function AppRoutes() {
               />
             }
           />
-          <Route
-            path="/manager-attendance"
-            element={
-              <ManagerPlaceholder
-                title="Attendance"
-                description="Review attendance information for employees in your department."
-              />
-            }
-          />
+          <Route path="/manager-attendance" element={<ManagerAttendancePage />} />
           <Route
             path="/manager-leaves"
             element={
