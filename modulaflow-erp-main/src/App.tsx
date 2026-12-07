@@ -64,6 +64,7 @@ import AdminLeavesPage from "./routes/admin-leaves";
 
 import ManagerDashboardPage from "./routes/manager-dashboard";
 import { ManagerPlaceholder } from "./routes/manager-placeholder";
+import ManagerProgressPage from "./routes/manager-progress";
 import ManagerTasksPage from "./routes/manager-tasks";
 
 function getRoleHome() {
@@ -177,15 +178,7 @@ function AppRoutes() {
               />
             }
           />
-          <Route
-            path="/manager-progress"
-            element={
-              <ManagerPlaceholder
-                title="Team Progress"
-                description="Review daily work updates and progress submitted by your team."
-              />
-            }
-          />
+          <Route path="/manager-progress" element={<ManagerProgressPage />} />
           <Route
             path="/manager-attendance"
             element={
