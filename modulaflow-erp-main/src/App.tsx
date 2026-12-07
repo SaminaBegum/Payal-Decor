@@ -64,6 +64,7 @@ import AdminLeavesPage from "./routes/admin-leaves";
 
 import ManagerDashboardPage from "./routes/manager-dashboard";
 import { ManagerPlaceholder } from "./routes/manager-placeholder";
+import ManagerProgressPage from "./routes/manager-progress";
 import ManagerTasksPage from "./routes/manager-tasks";
 import ManagerAttendancePage from "./routes/manager-attendance";
 

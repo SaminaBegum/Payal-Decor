@@ -6,10 +6,12 @@ const managerOnly = require("../middleware/managerOnly");
 
 const {
   getManagerProgress,
+  getManagerProgressById,
 } = require("../controllers/managerProgressController");
 
 router.use(authMiddleware, managerOnly);
 
 router.get("/", getManagerProgress);
+router.get("/:id", getManagerProgressById);
 
 module.exports = router;
