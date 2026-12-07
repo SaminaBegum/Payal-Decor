@@ -68,6 +68,8 @@ const leaveRoutes = require("./routes/leaveRoutes");
 const adminLeaveRoutes = require("./routes/adminLeaveRoutes");
 const adminUserRoutes = require("./routes/adminUserRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
+const managerAttendanceRoutes = require("./routes/managerAttendanceRoutes");
+
 // General rate limiter for all API endpoints
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -119,6 +121,8 @@ app.use("/api/leaves", leaveRoutes);
 app.use("/api/admin/leaves", adminLeaveRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/support", supportRoutes);
+app.use("/api/manager/attendance", managerAttendanceRoutes);
+
 
 // CRM routes
 app.use("/api/crm", crmRoutes);
@@ -182,6 +186,3 @@ app.use("/api/inventory-products", inventoryProductRoutes);
 app.use("/api/admin/system-settings", require("./routes/systemSettingsRoutes"));
 app.use("/api/admin", adminUserRoutes);
 module.exports = app;
-
-
-

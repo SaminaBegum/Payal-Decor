@@ -66,7 +66,7 @@ const REPORT_DISPATCH = {
   "estimation": (filters) => reportsModel.getEstimationsReport(filters),
   "estimations": (filters) => reportsModel.getEstimationsReport(filters),
   "boq": (filters) => reportsModel.getEstimationsReport(filters),
-  "crm": (filters) => reportsModel.getLeadsReport(filters),
+  "crm": (filters) => reportsModel.getCrmReport(filters),
   "leads": (filters) => reportsModel.getLeadsReport(filters),
   "production": (filters) => reportsModel.getProductionReport(filters),
   "workshop": (filters) => reportsModel.getProductionReport(filters),
@@ -89,7 +89,7 @@ const REPORT_DISPATCH = {
   "accounts": () => reportsModel.getInProgressModuleReport("accounts", "Accounts"),
   "bom": () => reportsModel.getInProgressModuleReport("bom", "BOM & Material Requirement"),
   "masters": (filters) => reportsModel.getMastersReport(filters),
-  "admin": () => reportsModel.getInProgressModuleReport("admin", "Admin"),
+  "admin": (filters) => reportsModel.getAdminReport(filters),
 };
 
 /**
@@ -98,7 +98,7 @@ const REPORT_DISPATCH = {
 async function getReport(req, res) {
   const startTime = Date.now();
   try {
-    const { module = "all", timeRange, startDate, endDate, refresh } = req.query;
+    const { module = "operations", timeRange, startDate, endDate, refresh } = req.query;
     const normalizedModule = String(module).toLowerCase().trim().replace(/_/g, "-");
     const filters = { timeRange, startDate, endDate };
     const cacheKey = getCacheKey(normalizedModule, filters);
@@ -120,7 +120,7 @@ async function getReport(req, res) {
     }
 
     // Resolve handler from dispatch registry
-    const handler = REPORT_DISPATCH[normalizedModule] || REPORT_DISPATCH["all"];
+    const handler = REPORT_DISPATCH[normalizedModule] || REPORT_DISPATCH["operations"];
     const reportData = await handler(filters);
 
     // Store in cache for subsequent requests
@@ -150,7 +150,6 @@ async function getReport(req, res) {
  */
 function getReportModules(req, res) {
   const modules = [
-    { id: "all", label: "Executive Overview (All Business)", category: "General", icon: "LayoutDashboard" },
     { id: "operations", label: "Operations", category: "Operations", icon: "CheckSquare" },
     { id: "crm", label: "CRM", category: "Sales", icon: "Users" },
     { id: "projects", label: "Projects", category: "Operations", icon: "FolderKanban" },

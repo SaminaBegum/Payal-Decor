@@ -7,9 +7,7 @@ import {
   Building2,
   Calendar,
   Layers,
-  ShoppingBag,
   Truck,
-  Calculator,
   Users,
   Factory,
   IndianRupee,
@@ -42,7 +40,6 @@ const API_BASE = (
 ).replace(/\/+$/, "");
 
 export type ReportModuleId =
-  | "all"
   | "operations"
   | "crm"
   | "projects"
@@ -70,7 +67,6 @@ export interface ReportModuleMeta {
 }
 
 const REPORT_MODULES: ReportModuleMeta[] = [
-  { id: "all", label: "Executive Overview (All Business)", category: "General", route: "/" },
   { id: "operations", label: "Operations", category: "Operations", route: "/operations" },
   { id: "crm", label: "CRM", category: "Sales", route: "/crm" },
   { id: "projects", label: "Projects", category: "Operations", route: "/projects" },
@@ -436,7 +432,7 @@ const LOCAL_FALLBACK_REPORTS: Record<string, ReportData> = {
 };
 
 export function ReportsPage() {
-  const [selectedModule, setSelectedModule] = useState<ReportModuleId>("all");
+  const [selectedModule, setSelectedModule] = useState<ReportModuleId>("operations");
   const [timeRange, setTimeRange] = useState("all_time");
   const [loading, setLoading] = useState(false);
   const [reportData, setReportData] = useState<ReportData | null>(null);
@@ -501,6 +497,16 @@ export function ReportsPage() {
   };
 
   // Filter records
+  const statusOptions = useMemo(() => {
+    const list = reportData?.records || [];
+    const seen = new Set<string>();
+    for (const r of list) {
+      const s = String(r.status || "").trim();
+      if (s) seen.add(s);
+    }
+    return Array.from(seen);
+  }, [reportData]);
+
   const filteredRecords = useMemo(() => {
     const list = reportData?.records || [];
     return list.filter((r) => {
@@ -592,17 +598,26 @@ export function ReportsPage() {
 
   const getStatusBadge = (status: string) => {
     const s = status.toLowerCase();
-    if (s.includes("accepted") || s.includes("received") || s.includes("active") || s.includes("won") || s.includes("completed")) {
+    if (s.includes("cancelled") || s.includes("inactive") || s.includes("rejected")) {
+      return "bg-red-50 text-red-700 border-red-200";
+    }
+    if (
+      s.includes("accepted") ||
+      s.includes("received") ||
+      s.includes("delivered") ||
+      s.includes("converted") ||
+      s.includes("in stock") ||
+      s.includes("active") ||
+      s.includes("won") ||
+      s.includes("completed")
+    ) {
       return "bg-emerald-50 text-emerald-700 border-emerald-200";
     }
     if (s.includes("pending") || s.includes("draft") || s.includes("ordered") || s.includes("enquiry") || s.includes("in progress")) {
       return "bg-amber-50 text-amber-700 border-amber-200";
     }
-    if (s.includes("sent") || s.includes("progress") || s.includes("transit")) {
+    if (s.includes("sent") || s.includes("progress") || s.includes("transit") || s.includes("dispatched") || s.includes("contacted") || s.includes("new")) {
       return "bg-blue-50 text-blue-700 border-blue-200";
-    }
-    if (s.includes("cancelled") || s.includes("inactive") || s.includes("rejected")) {
-      return "bg-red-50 text-red-700 border-red-200";
     }
     return "bg-gray-100 text-gray-700 border-gray-200";
   };
@@ -610,7 +625,7 @@ export function ReportsPage() {
   // Determine if current module is in progress or has no records
   const isModuleInProgress = Boolean(
     reportData?.isInProgress ||
-    (selectedModule !== "all" && (!reportData?.records || reportData.records.length === 0))
+    (!reportData?.records || reportData.records.length === 0)
   );
 
   return (
@@ -773,93 +788,7 @@ export function ReportsPage() {
         {/* SPECIALIZED MODULE-SPECIFIC INSIGHT CARDS                 */}
         {/* ========================================================= */}
 
-        {/* 1. All Modules Overview Sections */}
-        {selectedModule === "all" && reportData?.sections && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {reportData.sections.salesPipeline && (
-              <div className="rounded-2xl border border-gray-200 bg-white p-5 space-y-3">
-                <div className="flex items-center gap-2 text-emerald-800 font-bold text-sm">
-                  <FileText className="h-4 w-4" />
-                  Sales Proposals
-                </div>
-                <div className="space-y-1.5 text-xs text-gray-600">
-                  <div className="flex justify-between">
-                    <span>Total Proposals:</span>
-                    <span className="font-semibold text-gray-900">{reportData.sections.salesPipeline.totalQuotes}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Accepted / Won:</span>
-                    <span className="font-semibold text-emerald-700">{reportData.sections.salesPipeline.acceptedQuotes}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Conversion Rate:</span>
-                    <span className="font-bold text-gray-900">{reportData.sections.salesPipeline.conversionRate}%</span>
-                  </div>
-                  <div className="flex justify-between border-t pt-1.5 font-bold text-gray-900">
-                    <span>Quoted Pipeline:</span>
-                    <span>₹{reportData.sections.salesPipeline.totalPipelineValue.toLocaleString("en-IN")}</span>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {reportData.sections.procurement && (
-              <div className="rounded-2xl border border-gray-200 bg-white p-5 space-y-3">
-                <div className="flex items-center gap-2 text-amber-800 font-bold text-sm">
-                  <ShoppingBag className="h-4 w-4" />
-                  Procurement & POs
-                </div>
-                <div className="space-y-1.5 text-xs text-gray-600">
-                  <div className="flex justify-between">
-                    <span>Total POs Issued:</span>
-                    <span className="font-semibold text-gray-900">{reportData.sections.procurement.totalPOs}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Pending Delivery:</span>
-                    <span className="font-semibold text-amber-700">{reportData.sections.procurement.pendingPOs}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Delivered / Stocked:</span>
-                    <span className="font-semibold text-emerald-700">{reportData.sections.procurement.receivedPOs}</span>
-                  </div>
-                  <div className="flex justify-between border-t pt-1.5 font-bold text-gray-900">
-                    <span>Total Spend:</span>
-                    <span>₹{reportData.sections.procurement.totalSpend.toLocaleString("en-IN")}</span>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {reportData.sections.estimations && (
-              <div className="rounded-2xl border border-gray-200 bg-white p-5 space-y-3">
-                <div className="flex items-center gap-2 text-indigo-800 font-bold text-sm">
-                  <Calculator className="h-4 w-4" />
-                  Workshop & Margins
-                </div>
-                <div className="space-y-1.5 text-xs text-gray-600">
-                  <div className="flex justify-between">
-                    <span>Total Estimates:</span>
-                    <span className="font-semibold text-gray-900">{reportData.sections.estimations.totalEstimations}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Prime Material Cost:</span>
-                    <span className="font-semibold text-gray-900">₹{reportData.sections.estimations.totalPrimeCost.toLocaleString("en-IN")}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Projected Selling Value:</span>
-                    <span className="font-semibold text-emerald-700">₹{reportData.sections.estimations.totalEstValue.toLocaleString("en-IN")}</span>
-                  </div>
-                  <div className="flex justify-between border-t pt-1.5 font-bold text-gray-900">
-                    <span>Projected Margin:</span>
-                    <span className="text-emerald-700">{reportData.sections.estimations.grossMargin}%</span>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* 2. Purchase Module: Vendor Spend Ranking */}
+        {/* 1. Purchase Module: Vendor Spend Ranking */}
         {selectedModule === "purchase" && reportData?.vendorRanking && reportData.vendorRanking.length > 0 && (
           <div className="rounded-2xl border border-gray-200 bg-white p-5 space-y-4">
             <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
@@ -1033,12 +962,11 @@ export function ReportsPage() {
                   className="rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-xs text-gray-900 outline-none focus:border-amber-700"
                 >
                   <option value="All">All Statuses</option>
-                  <option value="Active">Active</option>
-                  <option value="Received">Received / Delivered</option>
-                  <option value="Pending">Pending</option>
-                  <option value="Accepted">Accepted / Won</option>
-                  <option value="Ordered">Ordered</option>
-                  <option value="Draft">Draft</option>
+                  {statusOptions.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
                 </select>
                 <span className="text-xs font-semibold text-gray-500 ml-2">
                   {filteredRecords.length} records
