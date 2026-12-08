@@ -63,9 +63,9 @@ import AdminAttendancePage from "./routes/admin-attendance";
 import AdminLeavesPage from "./routes/admin-leaves";
 
 import ManagerDashboardPage from "./routes/manager-dashboard";
-import { ManagerPlaceholder } from "./routes/manager-placeholder";
 import ManagerProgressPage from "./routes/manager-progress";
 import ManagerTasksPage from "./routes/manager-tasks";
+import ManagerTeamPage from "./routes/manager-team";
 import ManagerAttendancePage from "./routes/manager-attendance";
 import ManagerLeavesPage from "@/routes/manager-leaves";
 
@@ -172,24 +172,8 @@ function AppRoutes() {
   element={<ManagerTasksPage />}
 />
 
-          <Route
-            path="/manager-team"
-            element={
-              <ManagerPlaceholder
-                title="Team Overview"
-                description="View the active employees assigned to your department."
-              />
-            }
-          />
-          <Route
-            path="/manager-progress"
-            element={
-              <ManagerPlaceholder
-                title="Team Progress"
-                description="Review daily work updates and progress submitted by your team."
-              />
-            }
-          />
+          <Route path="/manager-team" element={<ManagerTeamPage />} />
+          <Route path="/manager-progress" element={<ManagerProgressPage />} />
           <Route path="/manager-attendance" element={<ManagerAttendancePage />} />
          <Route
   path="/manager-leaves"
