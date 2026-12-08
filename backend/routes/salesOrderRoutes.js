@@ -1,8 +1,16 @@
 const express = require("express");
 const router = express.Router();
 
-router.get("/", (req, res) => {
-  return res.status(200).json({ success: true, message: "Sales Orders route active", data: [] });
-});
+const {
+  listSalesOrders,
+  addSalesOrder,
+  editSalesOrder,
+  removeSalesOrder,
+} = require("../controllers/salesOrderController");
+
+router.get("/", listSalesOrders);
+router.post("/", addSalesOrder);
+router.put("/:id", editSalesOrder);
+router.delete("/:id", removeSalesOrder);
 
 module.exports = router;

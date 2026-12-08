@@ -28,6 +28,10 @@ const syncLeads = async (leadsArray) => {
   return await crmModel.syncLeads(leadsArray);
 };
 
+const getCustomers = async () => {
+  return await crmModel.getCustomers();
+};
+
 module.exports = {
   getAllLeads,
   getLeadById,
@@ -36,4 +40,5 @@ module.exports = {
   updateLeadStatus,
   deleteLead,
   syncLeads,
+  getCustomers,
 };

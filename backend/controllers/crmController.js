@@ -243,6 +243,25 @@ const syncLeads = async (req, res) => {
   }
 };
 
+const getCustomers = async (req, res) => {
+  try {
+    const customers = await crmService.getCustomers();
+    return res.status(200).json({
+      success: true,
+      count: customers.length,
+      customers,
+      data: customers,
+    });
+  } catch (error) {
+    console.error("Error in getCustomers controller:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch customers",
+      error: error.message,
+    });
+  }
+};
+
 module.exports = {
   getLeads,
   getLeadById,
@@ -251,4 +270,5 @@ module.exports = {
   updateLeadStatus,
   deleteLead,
   syncLeads,
+  getCustomers,
 };

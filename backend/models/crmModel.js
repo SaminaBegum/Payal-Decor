@@ -551,6 +551,24 @@ const syncLeads = async (leadsArray = []) => {
   };
 };
 
+const getCustomers = async () => {
+  const result = await pool.query(`
+    SELECT
+      id,
+      name,
+      company,
+      email,
+      phone,
+      address,
+      gstin,
+      state,
+      status
+    FROM public.customers
+    ORDER BY LOWER(COALESCE(name, company, '')) ASC, id ASC
+  `);
+  return result.rows;
+};
+
 module.exports = {
   getAllLeads,
   getLeadById,
@@ -560,4 +578,5 @@ module.exports = {
   updateLeadStatus,
   deleteLead,
   syncLeads,
+  getCustomers,
 };

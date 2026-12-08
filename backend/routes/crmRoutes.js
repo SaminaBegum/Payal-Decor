@@ -9,6 +9,7 @@ const {
   updateLeadStatus,
   deleteLead,
   syncLeads,
+  getCustomers,
 } = require("../controllers/crmController");
 
 // Health check
@@ -18,6 +19,9 @@ router.get("/ping", (req, res) => {
     message: "CRM API routes are reachable and healthy",
   });
 });
+
+// Customers dropdown list (must be declared before /:id)
+router.get("/customers", getCustomers);
 
 // Bulk sync endpoint (supports both /crm/leads/sync and /crm/sync)
 router.post("/leads/sync", syncLeads);
