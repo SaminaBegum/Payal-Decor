@@ -429,8 +429,24 @@ function Invoicing() {
       setError("Please select the invoice date.");
       return false;
     }
+    if (!form.ewayBill.trim()) {
+      setError("Please enter the E-way Bill number.");
+      return false;
+    }
     if (!form.billToName.trim()) {
       setError("Please enter the Bill To name.");
+      return false;
+    }
+    if (!form.billToAddress.trim()) {
+      setError("Please enter the Bill To address.");
+      return false;
+    }
+    if (!form.billToContact.trim()) {
+      setError("Please enter the Contact No.");
+      return false;
+    }
+    if (!form.shipTo.trim()) {
+      setError("Please enter the Ship To address.");
       return false;
     }
     if (!form.lines.some((l) => l.description.trim())) {
@@ -460,14 +476,14 @@ function Invoicing() {
         invoiceNo: form.invoiceNo.trim(),
         invoiceDate: form.invoiceDate,
         placeOfSupply: form.placeOfSupply.trim(),
-        ewayBill: form.ewayBill.trim() || null,
+        ewayBill: form.ewayBill.trim(),
         customerId: form.customerId || null,
         billToName: form.billToName.trim(),
-        billToAddress: form.billToAddress.trim() || null,
-        billToContact: form.billToContact.trim() || null,
+        billToAddress: form.billToAddress.trim(),
+        billToContact: form.billToContact.trim(),
         billToGstin: form.billToGstin.trim() || null,
         billToState: form.billToState.trim() || null,
-        shipTo: form.shipTo.trim() || null,
+        shipTo: form.shipTo.trim(),
         interState: form.interState,
         invoiceDiscount: form.invoiceDiscount,
         freight: form.freight,
@@ -703,9 +719,10 @@ function Invoicing() {
 
                 <label className="block">
                   <span className="mb-1 block text-xs text-muted-foreground">
-                    E-way Bill number
+                    E-way Bill number <span className="text-red-500">*</span>
                   </span>
                   <input
+                    required
                     className={inputCls}
                     value={form.ewayBill}
                     onChange={(e) => setField("ewayBill", e.target.value)}
@@ -739,9 +756,10 @@ function Invoicing() {
                   </p>
                   <label className="block">
                     <span className="mb-1 block text-xs text-muted-foreground">
-                      Name *
+                      Name <span className="text-red-500">*</span>
                     </span>
                     <input
+                      required
                       className={inputCls}
                       value={form.billToName}
                       onChange={(e) => setField("billToName", e.target.value)}
@@ -749,9 +767,10 @@ function Invoicing() {
                   </label>
                   <label className="block">
                     <span className="mb-1 block text-xs text-muted-foreground">
-                      Address
+                      Address <span className="text-red-500">*</span>
                     </span>
                     <textarea
+                      required
                       rows={3}
                       className={inputCls}
                       value={form.billToAddress}
@@ -761,9 +780,10 @@ function Invoicing() {
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                     <label className="block">
                       <span className="mb-1 block text-xs text-muted-foreground">
-                        Contact No.
+                        Contact No. <span className="text-red-500">*</span>
                       </span>
                       <input
+                        required
                         className={inputCls}
                         value={form.billToContact}
                         onChange={(e) => setField("billToContact", e.target.value)}
@@ -798,9 +818,10 @@ function Invoicing() {
                   </p>
                   <label className="block">
                     <span className="mb-1 block text-xs text-muted-foreground">
-                      Ship To address
+                      Ship To address <span className="text-red-500">*</span>
                     </span>
                     <textarea
+                      required
                       rows={5}
                       className={inputCls}
                       value={form.shipTo}

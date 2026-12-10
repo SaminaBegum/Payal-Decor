@@ -58,12 +58,15 @@ const getAllInvoices = async () => {
 const createInvoice = async (p) => {
   const result = await pool.query(
     `INSERT INTO public.invoices (
-      invoice_no, invoice_date, place_of_supply, eway_bill, customer_id,
+      id, invoice_no, invoice_date, place_of_supply, eway_bill, customer_id,
       bill_to_name, bill_to_address, bill_to_contact, bill_to_gstin, bill_to_state,
       ship_to, inter_state, invoice_discount, freight, advance, status,
-      items, taxable, grand_total, balance
+      items, taxable, grand_total, balance, created_at, updated_at
     )
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+    VALUES (
+      COALESCE((SELECT MAX(id) FROM public.invoices), 0) + 1,
+      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,NOW(),NOW()
+    )
     RETURNING ${COLUMNS}`,
     toValues(p)
   );

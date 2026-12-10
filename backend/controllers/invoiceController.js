@@ -8,7 +8,11 @@ const {
 const validate = (b) => {
   if (!b.invoiceNo || !String(b.invoiceNo).trim()) return "Invoice number is required";
   if (!b.invoiceDate) return "Invoice date is required";
+  if (!b.ewayBill || !String(b.ewayBill).trim()) return "E-way Bill number is required";
   if (!b.billToName || !String(b.billToName).trim()) return "Bill To name is required";
+  if (!b.billToAddress || !String(b.billToAddress).trim()) return "Address is required";
+  if (!b.billToContact || !String(b.billToContact).trim()) return "Contact number is required";
+  if (!b.shipTo || !String(b.shipTo).trim()) return "Ship To is required";
   if (!Array.isArray(b.items) || b.items.length === 0) return "At least one item is required";
   return null;
 };
