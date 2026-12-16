@@ -45,8 +45,7 @@ interface NavItem {
 const NAV: NavItem[] = [
   { label: "Dashboard", icon: LayoutDashboard, to: "/" },
   { label: "Operations", icon: CheckSquare, to: "/operations" },
-  { label: "Attendance", icon: CalendarDays, to: "/admin/attendance" },
-  { label: "Leaves", icon: ClipboardList, to: "/admin/leaves" },
+
   { label: "Support Tickets", icon: LifeBuoy, to: "/admin/support" },
   { label: "CRM", icon: Users, to: "/crm" },
   { label: "Projects", icon: FolderKanban, to: "/projects" },
@@ -85,7 +84,9 @@ function Sidebar({
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const [operationsOpen, setOperationsOpen] = useState(
-    pathname.startsWith("/operations"),
+    pathname.startsWith("/operations") ||
+      pathname.startsWith("/admin/leaves") ||
+      pathname.startsWith("/admin/attendance"),
   );
 
   const [hiddenModules, setHiddenModules] = useStateMS<string[]>([]);
@@ -206,6 +207,37 @@ function Sidebar({
                           >
                             <LayoutDashboard className="size-4 shrink-0" />
                             <span className="truncate">Overview</span>
+                          </Link>
+                        </li>
+
+                        <li>
+                          <Link
+                            to="/admin/leaves"
+                            onClick={onNavigate}
+                            className={cn(
+                              "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+                              pathname === "/admin/leaves"
+                                ? "bg-sidebar-primary font-medium text-sidebar-primary-foreground"
+                                : "text-sidebar-foreground/75 hover:bg-sidebar-accent",
+                            )}
+                          >
+                            <ClipboardList className="size-4 shrink-0" />
+                            <span className="truncate">Leave Management</span>
+                          </Link>
+                        </li>
+                        <li>
+                          <Link
+                            to="/admin/attendance"
+                            onClick={onNavigate}
+                            className={cn(
+                              "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+                              pathname === "/admin/attendance"
+                                ? "bg-sidebar-primary font-medium text-sidebar-primary-foreground"
+                                : "text-sidebar-foreground/75 hover:bg-sidebar-accent",
+                            )}
+                          >
+                            <CalendarDays className="size-4 shrink-0" />
+                            <span className="truncate">Attendance Management</span>
                           </Link>
                         </li>
                       </ul>
