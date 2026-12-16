@@ -1,4 +1,4 @@
-﻿import { ADMIN_API, adminFetch } from "@/lib/adminApi";
+import { ADMIN_API, adminFetch } from "@/lib/adminApi";
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -84,6 +84,9 @@ function Sidebar({
 }) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  const [operationsOpen, setOperationsOpen] = useState(
+    pathname.startsWith("/operations"),
+  );
 
   const [hiddenModules, setHiddenModules] = useStateMS<string[]>([]);
 
@@ -163,7 +166,52 @@ function Sidebar({
 
             return (
               <li key={item.label}>
-                {item.to ? (
+                {item.label === "Operations" ? (
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setOperationsOpen((value) => !value)}
+                      aria-expanded={operationsOpen}
+                      className={cn(
+                        base,
+                        active
+                          ? "bg-sidebar-primary font-medium text-sidebar-primary-foreground"
+                          : "text-sidebar-foreground/85 hover:bg-sidebar-accent",
+                      )}
+                    >
+                      <item.icon className="size-[18px] shrink-0" />
+                      <span className="flex-1 truncate">
+                        {t("nav.Operations", { defaultValue: "Operations" })}
+                      </span>
+                      <ChevronDown
+                        className={cn(
+                          "size-4 shrink-0 transition-transform",
+                          operationsOpen && "rotate-180",
+                        )}
+                      />
+                    </button>
+
+                    {operationsOpen && (
+                      <ul className="ml-5 mt-1 space-y-0.5 border-l border-sidebar-border pl-3">
+                        <li>
+                          <Link
+                            to="/operations"
+                            onClick={onNavigate}
+                            className={cn(
+                              "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+                              pathname === "/operations"
+                                ? "bg-sidebar-primary font-medium text-sidebar-primary-foreground"
+                                : "text-sidebar-foreground/75 hover:bg-sidebar-accent",
+                            )}
+                          >
+                            <LayoutDashboard className="size-4 shrink-0" />
+                            <span className="truncate">Overview</span>
+                          </Link>
+                        </li>
+                      </ul>
+                    )}
+                  </div>
+                ) : item.to ? (
                   <Link
                     to={item.to}
                     onClick={onNavigate}
